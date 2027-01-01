@@ -29,7 +29,7 @@ export const CONFIG = {
     endFade: 250,              // m over which they appear and vanish at each end
     // By borough of destination (ids as in stations.json); arcs and the legend use these too
     classes: [
-      { id: 'M', color: '#4c8dff' },
+      { id: 'M', color: '#4d9aff' },
       { id: 'Bk', color: '#ff4f86' },
       { id: 'Q', color: '#2fd48a' },
       { id: 'Bx', color: '#ffa530' },
@@ -60,17 +60,19 @@ export const CONFIG = {
 
   // Basemap
   water: {
-    color: '#0a0f16',
+    color: '#070a0e',
     roughness: 0.28,           // 0–1, lower = tighter, brighter sun glint
     glint: 0.95,               // strength of the sun's glint
     sheen: 0.68,               // strength of the sky reflected at flat angles
+    symbol: { layers: [{ type: "fill", color: "#888888", opacity: 1, classColor: true }] },
   },
   land: {
-    color: '#1a2029',
+    color: '#242424',
     opacity: 1,
-    exaggeration: 1.5,         // × true height, of the terrain
+    exaggeration: 1,           // × true height, of the terrain
+    symbol: { layers: [{ type: "fill", color: "#888888", opacity: 1, classColor: true }] },
   },
-  coast: { color: '#43505f', opacity: 0.9, width: 1 },
+  coast: { color: '#7b828a', opacity: 1, width: 0.25 },   // the shoreline; width in px, 0 = none
 
   // Buildings, extruded to their roof height. Too small to see, they turn into shading on the ground
   buildings: {
@@ -85,7 +87,7 @@ export const CONFIG = {
 
   // Light
   light: {
-    sunDirection: 308,         // degrees clockwise from north, where the sun is
+    sunDirection: 270,         // degrees clockwise from north, where the sun is
     sunHeight: 40,             // degrees above the horizon
     sunColor: '#fff1dc',
     sunIntensity: 1.1,
@@ -95,7 +97,7 @@ export const CONFIG = {
     aoIntensity: 1.35,         // how dark streets get between buildings
     shadows: true,             // buildings cast shadows
     shadowStrength: 1,         // 0–1, how much of the sun they keep out
-    shadowSoftness: 3,         // m, blur of their edges
+    shadowSoftness: 7,         // m, blur of their edges
     shadowSize: 2048,          // px, each of the two shadow maps: higher = sharper, slower
   },
 

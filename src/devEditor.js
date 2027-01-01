@@ -117,7 +117,7 @@ export function registerEditor({ refresh, rig, camera, canvas, columns, state, s
     ],
     basemap: [
       layer('stops', 'point', shownBy('stops'), { symbol: symbol(), color, size: num(0, 16, 0.5, 'px'), opacity }),
-      layer('coast', 'line', groupBy('coast'), { symbol: symbol('width'), color, opacity, width: num(0.25, 6, 0.25, 'px') }),
+      layer('coast', 'line', groupBy('coast'), { symbol: symbol('width'), color, opacity, width: num(0, 6, 0.25, 'px') }),
       layer('buildings', 'polygon', { get: () => groups.buildings.visible, set: (v) => { groups.buildings.visible = v; basemap.showBuildings(v); redraw(); } }, {
         symbol: symbol(), color,
         heightScale: num(0, 5, 0.1, '×'),

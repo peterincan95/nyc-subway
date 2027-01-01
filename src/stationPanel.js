@@ -53,10 +53,7 @@ export function createStationPanel({ stations, riderStep, onSelect }) {
   function list(title, rows) {
     const items = rows.map(({ i, riders: n }) => {
       const s = stations[i];
-      const swatch = el('i');
-      swatch.style.background = CONFIG.fireflies.classes.find((c) => c.id === s.borough)?.color ?? '';
-      swatch.title = STRINGS.boroughs[s.borough] ?? '';
-      const button = el('button', '', swatch, el('span', 'label', ...stationLabel(s)), el('span', 'count', riders(n)));
+      const button = el('button', '', el('span', 'label', ...stationLabel(s)), el('span', 'count', riders(n)));
       button.type = 'button';
       button.addEventListener('click', () => onSelect(i));
       return el('li', '', button);

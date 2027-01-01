@@ -149,7 +149,7 @@ export function createBasemap(landBuffer, coastBuffer) {
       SHARED.uTerrain.value = CONFIG.land.exaggeration;
       syncMeshes(water, fillsOf(w), waterMesh);
       syncMeshes(land, fillsOf(CONFIG.land), landMesh);
-      syncMeshes(coast, strokesOf(CONFIG.coast), coastMesh);
+      syncMeshes(coast, strokesOf(CONFIG.coast).filter((s) => s.width > 0), coastMesh);
     },
   };
 }
