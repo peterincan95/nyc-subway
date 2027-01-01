@@ -85,7 +85,7 @@ await Promise.all(Array.from({ length: PARALLEL }, async () => {
     const n = next++, key = todo[n];
     let error;
     for (let attempt = 1; attempt <= 3; attempt++) {
-      error = await handle(key, n);
+      error = await handle(key, n).catch(String);   // Windows now and then refuses to start a process: try again
       if (!error) break;
       await new Promise((r) => setTimeout(r, 3000 * attempt));
     }
