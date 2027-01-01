@@ -3,7 +3,7 @@ import { editor } from 'carto-dev-editor';
 import { CONFIG } from './config.js';
 import { STRINGS } from './strings.js';
 
-export function registerEditor({ refresh, rig, camera, canvas, columns, state, stats, renderer, shown, redraw, groups, basemap, buildings, counts, showClass }) {
+export function registerEditor({ refresh, rig, camera, canvas, columns, circles, state, stats, renderer, shown, redraw, groups, basemap, buildings, counts, showClass }) {
   const num = (min, max, step, unit, label) => ({ type: 'number', min, max, step, ...(unit && { unit }), ...(label && { label }) });
   const symbol = (...replaces) => ({ type: 'symbol', replaces });
   const color = { type: 'color' }, opacity = { type: 'opacity' };
@@ -15,7 +15,7 @@ export function registerEditor({ refresh, rig, camera, canvas, columns, state, s
 
   editor.register('settings', {
     refresh,
-    main: ['CONFIG.light', 'CONFIG.dof', 'CONFIG.fogAmount', 'CONFIG.hourFade', 'CONFIG.tiltMax', 'CONFIG.tiltStartDistance', 'CONFIG.tiltFullDistance'],
+    main: ['CONFIG.light', 'CONFIG.dof', 'CONFIG.fogAmount', 'CONFIG.hourFade', 'CONFIG.orbitSpeed', 'CONFIG.tiltMax', 'CONFIG.tiltStartDistance', 'CONFIG.tiltFullDistance'],
     fields: {
       'CONFIG.dataPath': false,
       'CONFIG.arcBudget': { min: 1000, max: 60000, step: 500 },
@@ -36,6 +36,7 @@ export function registerEditor({ refresh, rig, camera, canvas, columns, state, s
       'CONFIG.dof.maxBlur': { min: 0, max: 0.04, step: 0.001 },
       'CONFIG.dof.sharpRange': { min: 0, max: 1, step: 0.01 },
       'CONFIG.fogAmount': { min: 0, max: 1, step: 0.01 },
+      'CONFIG.orbitSpeed': { min: 0.05, max: 3, step: 0.05, unit: '×' },
       'CONFIG.tiltMax': { min: 0, max: 80, unit: '°' },
       'CONFIG.tiltStartDistance': { min: 5000, max: 95000, step: 500, unit: 'm' },
       'CONFIG.tiltFullDistance': { min: 1000, max: 60000, step: 500, unit: 'm' },
@@ -55,8 +56,10 @@ export function registerEditor({ refresh, rig, camera, canvas, columns, state, s
     pick(e) {
       if (state.view !== 'stations') return null;
       const r = canvas.getBoundingClientRect();
-      const node = columns.pick(e.clientX - r.left, e.clientY - r.top, camera, r.width, r.height)?.cls;
-      return node && { layer: 'stations', node };
+      const at = [e.clientX - r.left, e.clientY - r.top, camera, r.width, r.height];
+      const node = columns.pick(...at)?.cls;
+      if (node) return { layer: 'stations', node };
+      return circles.pick(...at) >= 0 ? { layer: 'stationCircles', node: CONFIG.stationCircles } : null;
     },
     layers: [
       {
@@ -105,18 +108,39 @@ export function registerEditor({ refresh, rig, camera, canvas, columns, state, s
           minWidth: num(0, 12, 0.5, 'px'),
           gap: num(0, 2, 0.05, '×'),
           sideShade: num(0, 1, 0.05),
+          dimSaturation: num(0, 1, 0.05, null, 'Unselected saturation'),
+          dimBrightness: num(0, 1, 0.05, null, 'Unselected brightness'),
+          riseStart: num(0, 1, 0.01, 'tilt'),
+          riseEnd: num(0, 1, 0.01, 'tilt'),
         }),
-        own: ['symbol', 'opacity', 'maxHeight', 'scale', 'width', 'minWidth', 'gap', 'sideShade'],
+        own: ['symbol', 'opacity', 'maxHeight', 'scale', 'width', 'minWidth', 'gap', 'sideShade', 'dimSaturation', 'dimBrightness', 'riseStart', 'riseEnd'],
         children: {
           key: 'classes',
           label: (c) => STRINGS.legend[c.id],
           own: ['symbol', 'color', 'opacity'],
-          setVisible: (c, on) => { columns.meshOf(c).visible = on; redraw(); },
+          setVisible: (c, on) => {         // in the circles too
+            columns.meshOf(c).visible = on;
+            circles.showSide(CONFIG.stations.classes.indexOf(c), on);
+            redraw();
+          },
         },
       },
+      layer('stationCircles', 'point', shownBy('stationCircles'), {
+        symbol: symbol('outlineWidth', 'outlineOpacity'),
+        maxSize: num(4, 200, 1, 'px'),
+        minSize: num(0, 20, 0.5, 'px'),
+        scale: { type: 'select', options: ['sqrt', 'linear'] },
+        overviewScale: num(0.1, 2, 0.05, '×'),
+        opacity,
+        outlineWidth: num(0, 6, 0.25, 'px'),
+        outlineOpacity: opacity,
+        blend: { type: 'select', options: ['normal', 'additive'] },
+        shrinkStart: num(0, 1, 0.01, 'tilt'),
+        shrinkEnd: num(0, 1, 0.01, 'tilt'),
+      }),
     ],
     basemap: [
-      layer('stops', 'point', shownBy('stops'), { symbol: symbol(), color, size: num(0, 16, 0.5, 'px'), opacity }),
+      layer('stops', 'point', shownBy('stops'), { symbol: symbol(), color, startSize: num(0, 32, 0.5, 'px', 'Start size (zoomed out)'), endSize: num(0, 32, 0.5, 'px', 'End size (zoomed in)'), opacity }),
       layer('coast', 'line', groupBy('coast'), { symbol: symbol('width'), color, opacity, width: num(0, 6, 0.25, 'px') }),
       layer('buildings', 'polygon', { get: () => groups.buildings.visible, set: (v) => { groups.buildings.visible = v; basemap.showBuildings(v); redraw(); } }, {
         symbol: symbol(), color,

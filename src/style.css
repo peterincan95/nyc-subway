@@ -62,7 +62,6 @@ html, body {
 #time > span { color: var(--text-dim); }
 .stepper { display: flex; flex-direction: column; align-items: stretch; text-align: center; }
 .stepper output { font-weight: 700; line-height: 1.1; }
-#hour { min-width: 66px; }     /* the widest hour, so the arrows stay put */
 .stepper button {
   display: grid;
   place-items: center;
@@ -108,7 +107,10 @@ button:focus-visible, #views input:focus-visible + span {
 
 /* ---------- Legend and credit ---------- */
 .legend { display: flex; gap: 16px; padding: 7px 14px; white-space: nowrap; }
-.legend .heading { color: var(--text-dim); }
+.legend .heading {
+  color: var(--text-dim);
+  font-weight: 600;
+}
 .key { display: flex; align-items: center; gap: 7px; }
 button.key {
   margin: -4px -8px;
@@ -139,10 +141,11 @@ button.key[aria-pressed='false'] i { background: none; }
 .ring, #station-tip { position: fixed; top: 0; left: 0; pointer-events: none; }
 .ring::before {
   content: '';
+  box-sizing: border-box;        /* the * rule above leaves pseudo-elements out */
   position: absolute;
-  width: 18px;
-  height: 18px;
-  margin: -9px;
+  width: var(--size, 22px);
+  height: var(--size, 22px);
+  margin: calc(var(--size, 22px) / -2);
   border: 2px solid var(--text);
   border-radius: 50%;
 }
@@ -264,7 +267,6 @@ button.key[aria-pressed='false'] i { background: none; }
   #heading { right: var(--gutter); display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0; }
   #heading h1 { font-size: 18px; }
   #time { gap: 6px; margin: 0; font-size: 18px; }
-  #hour { min-width: 54px; }
   #station { top: calc(var(--gutter) + 80px); left: var(--gutter); width: auto; max-height: 38%; }
   #station.overview { max-height: 24%; }
   .legend { gap: 10px; padding: 7px 10px; font-size: 12px; }

@@ -59,6 +59,7 @@ export const STRINGS = {
     arcs: 'Arcs',
     fireflies: 'Fireflies',
     stations: 'Station columns',
+    stationCircles: 'Station circles',
     stops: 'Station markers',
     buildings: 'Buildings',
     land: 'Land',

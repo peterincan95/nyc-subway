@@ -15,8 +15,26 @@ export const SHARED = {
   uArcHeight: { value: 0 },
   uTerrain: { value: 1 },                          // vertical exaggeration of the ground
   uClassColor: { value: Array.from({ length: 8 }, () => new THREE.Vector3(1, 1, 1)) },   // by borough, linear
+  uSelect: { value: new THREE.Vector2(-1, -1) },   // the station selected before and now, -1 for none
+  uSelectMix: { value: 1 },                        // 0–1 from the one to the other
+  uDim: { value: new THREE.Vector2(1, 1) },        // saturation and brightness of stations not selected
   uClassOn: { value: new Array(8).fill(1) },       // 0–1, boroughs switched on in the legend
 };
+
+// How dimmed a station is, 0–1: all but the selected one are
+export const DIM_VERTEX = /* glsl */ `
+  uniform vec2 uSelect;
+  uniform float uSelectMix;
+  float dimOf(int station) {
+    vec2 other = vec2(greaterThan(abs(uSelect - float(station)), vec2(0.5))) * step(-0.5, uSelect);
+    return mix(other.x, other.y, uSelectMix);
+  }`;
+export const DIM_FRAGMENT = /* glsl */ `
+  uniform vec2 uDim;
+  vec3 dimmed(vec3 c, float amount) {
+    vec3 grey = vec3(dot(c, vec3(0.2126, 0.7152, 0.0722)));
+    return mix(c, mix(grey, c, uDim.x) * uDim.y, amount);
+  }`;
 
 // Given to a symbol as its class colour, to find the strokes that should take the borough's
 export const CLASS_COLOR = '#010203';

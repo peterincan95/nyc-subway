@@ -7,8 +7,11 @@ const REACH = 14;          // px from a station that still counts as on it
 const REACH_TOUCH = 24;
 const CLICK_MOVE = 5;      // px a press may move and still be a click
 
-/** hitOther(x, y): a station under the pointer by other means (its columns), or -1 */
-export function createStationPicker(canvas, { stations, camera, hitOther, onSelect, label }) {
+/**
+ * hitOther(x, y): a station under the pointer by other means (its columns), or -1.
+ * markerSize(i): px, the station's marker now: its ring and reach grow to fit a large one
+ */
+export function createStationPicker(canvas, { stations, camera, hitOther, markerSize, onSelect, label }) {
   const $ = (id) => document.getElementById(id);
   const hoverRing = $('ring-hover'), selectRing = $('ring-select'), tip = $('station-tip');
   const p = new THREE.Vector3();
@@ -19,12 +22,12 @@ export function createStationPicker(canvas, { stations, camera, hitOther, onSele
     return p.z > 1 ? null : { x: (p.x * 0.5 + 0.5) * canvas.clientWidth, y: (0.5 - p.y * 0.5) * canvas.clientHeight };
   };
   function stationAt(x, y, reach) {
-    let best = -1, near = reach;
+    let best = -1, near = Infinity;
     for (let i = 0; i < stations.length; i++) {
       const at = project(i);
       if (!at) continue;
       const d = Math.hypot(at.x - x, at.y - y);
-      if (d < near) { near = d; best = i; }
+      if (d < near && d < Math.max(reach, markerSize(i) / 2)) { near = d; best = i; }
     }
     return best >= 0 ? best : hitOther(x, y);
   }
@@ -64,6 +67,9 @@ export function createStationPicker(canvas, { stations, camera, hitOther, onSele
         hovered = on;
         canvas.style.cursor = on >= 0 ? 'pointer' : '';
         if (on >= 0) tip.replaceChildren(...label(stations[on]));
+      }
+      for (const [ring, i] of [[hoverRing, hovered], [selectRing, selected]]) {
+        if (i >= 0) ring.style.setProperty('--size', `${Math.max(22, markerSize(i) + 12).toFixed(1)}px`);
       }
       const pos = hovered >= 0 ? project(hovered) : null;
       place(hoverRing, pos);

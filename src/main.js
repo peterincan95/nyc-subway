@@ -15,6 +15,7 @@ import { updateDof } from './depthOfField.js';
 import { createArcs } from './arcs.js';
 import { createFireflies, refreshFireflyLook, updateFireflies, fireflyLook, showClass } from './fireflies.js';
 import { createColumns } from './columns.js';
+import { createStationCircles } from './stationCircles.js';
 import { createStaticPass } from './staticPass.js';
 import { createCameraRig } from './camera.js';
 import { createControls } from './controls.js';
@@ -53,6 +54,8 @@ async function init() {
   still.scene.add(basemap.water, basemap.land, basemap.coast, buildings.group);
   const columns = createColumns(stations, maxStationRiders);
   still.scene.add(columns.group);
+  const circles = createStationCircles(stations, maxStationRiders, columns.mix);
+  still.scene.add(circles.group);
   const stops = createStops(stations);
   still.scene.add(stops.points);
   const arcsGroup = new THREE.Group(), dotsGroup = new THREE.Group();   // the hours showing: at most two, while they change over
@@ -73,6 +76,7 @@ async function init() {
   async function setTime(day, hour) {
     state.day = day;
     state.hour = hour;
+    circles.setValues(data.totals(day, hour));
     columns.setValues(data.totals(day, hour));
     columnClock = 0;
     await showConnections();
@@ -82,6 +86,8 @@ async function init() {
   /** Select a station, or -1 for none: only its connections show */
   function select(i) {
     if (i === state.selected) return;
+    SHARED.uSelect.value.set(state.selected, i);
+    SHARED.uSelectMix.value = 0;
     state.selected = i;
     picker.setSelected(i);
     showConnections().catch(console.error);
@@ -89,7 +95,12 @@ async function init() {
   const panel = createStationPanel({ stations, riderStep, onSelect: select });
   const picker = createStationPicker(canvas, {
     stations, camera, onSelect: select, label: stationLabel,
-    hitOther: (x, y) => (state.view === 'stations' ? columns.pick(x, y, camera, canvas.clientWidth, canvas.clientHeight)?.station ?? -1 : -1),
+    markerSize: (i) => (state.view === 'connections' ? stops.size : circles.size(i)),
+    hitOther(x, y) {
+      if (state.view !== 'stations') return -1;
+      const at = [x, y, camera, canvas.clientWidth, canvas.clientHeight];
+      return columns.pick(...at)?.station ?? circles.pick(...at);
+    },
   });
 
   /** Fade to the arcs and fireflies of the hour and station chosen */
@@ -117,6 +128,8 @@ async function init() {
   function setBorough(id, on) { if (on) state.off.delete(id); else state.off.add(id); }
 
   const ease = (k) => k * k * (3 - 2 * k);
+  /** 0–1 as the camera's tilt goes from one amount to another */
+  const overTilt = (from, to) => ease(Math.max(0, Math.min(1, (rig.tiltAmount - from) / Math.max(to - from, 1e-3))));
   const step = (v, dt, time) => Math.min(1, v + dt / Math.max(time, 0.001));
   function animate(dt) {
     if (hourClock < 1) {
@@ -130,6 +143,7 @@ async function init() {
       columns.mix.value = ease(columnClock);
       dirty = true;
     }
+    if (SHARED.uSelectMix.value < 1) { SHARED.uSelectMix.value = step(SHARED.uSelectMix.value, dt, CONFIG.selectFade); dirty = true; }
     const goal = state.view === 'stations' ? 1 : 0;
     if (viewMix !== goal) {
       const d = dt / Math.max(CONFIG.viewFade, 0.001);
@@ -146,16 +160,18 @@ async function init() {
     });
     const k = ease(viewMix);
     for (const h of hours) h.arcs.fade.value = h.dots.fade.value = h.level * (1 - k);
-    columns.grow.value = k;
+    columns.grow.value = k * overTilt(CONFIG.stations.riseStart, CONFIG.stations.riseEnd);
+    circles.update(k * (1 - overTilt(CONFIG.stationCircles.shrinkStart, CONFIG.stationCircles.shrinkEnd)), rig.distance);
     stops.fade.value = 1 - k;
     stops.points.visible = shown.stops && k < 1;
     arcsGroup.visible = shown.arcs && k < 1;
     dotsGroup.visible = shown.fireflies && k < 1;
     columns.group.visible = shown.stations && k > 0;
+    circles.group.visible = shown.stationCircles && k > 0;
   }
 
   // ---------- Settings (also run by the dev editor after each change) ----------
-  const shown = { stops: true, arcs: true, fireflies: true, stations: true };   // the editor's eye buttons
+  const shown = { stops: true, arcs: true, fireflies: true, stations: true, stationCircles: true };   // the editor's eye buttons
   function refresh() {
     refreshLight();
     renderer.setClearColor(LIGHT.uHaze.value);
@@ -165,6 +181,7 @@ async function init() {
     basemap.refresh();
     buildings.refresh();
     columns.refresh();
+    circles.refresh();
     refreshFireflyLook();
     for (const h of hours) { h.arcs.refresh(); h.dots.refresh(); }
     controls.refresh();
@@ -213,6 +230,7 @@ async function init() {
     SHARED.uZoomDistance.value = rig.distance;
     SHARED.uMpp.value = (2 * rig.distance * Math.tan(THREE.MathUtils.degToRad(FOV / 2))) / SHARED.uViewport.value.y;
     GROUND.uMppPer.value = SHARED.uMpp.value / rig.distance;
+    stops.setZoom(rig.distance);
     updateDof(camera, rig.tiltAmount, rig.distance);
     updateFireflies(dt, rig.tiltAmount);
     picker.update();
@@ -254,7 +272,7 @@ async function init() {
     window.__viz = { shown, select, shadows, buildings, basemap, CONFIG, renderer, rig, camera, state, stats, frame, still, live, refresh, data, get hours() { return hours; } };
     const { registerEditor } = await import('./devEditor.js');
     registerEditor({
-      refresh, rig, camera, canvas, columns, state, stats, renderer, shown,
+      refresh, rig, camera, canvas, columns, circles, state, stats, renderer, shown,
       redraw: () => { dirty = true; },
       showClass,
       groups: { ...basemap, buildings: buildings.group },

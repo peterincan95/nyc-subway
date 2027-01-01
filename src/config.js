@@ -38,12 +38,28 @@ export const CONFIG = {
 
   // Station markers, in the connections view
   stops: {
-    color: '#c9d6e4',
-    size: 3,                   // px
+    color: '#ffffff',
+    startSize: 2,              // px, zoomed right out (maxZoomDistance)
+    endSize: 13.5,             // px, zoomed right in (minZoomDistance)
     opacity: 0.55,             // 0–1
   },
 
-  // Station columns: departures and arrivals in the hour
+  // Station circles, looking straight down: departures and arrivals in the hour, concentric.
+  // Their colours are the columns' (stations.classes)
+  stationCircles: {
+    maxSize: 42,               // px across, the circle of the busiest station and hour
+    minSize: 2,                // px across, the smallest
+    scale: 'sqrt',             // sqrt (area in proportion to riders) or linear (width)
+    overviewScale: 0.6,        // size when zoomed right out, × size
+    opacity: 0.08,             // 0–1, the fill
+    outlineWidth: 0.75,        // px
+    outlineOpacity: 0.77,      // 0–1
+    blend: 'normal',           // normal or additive
+    shrinkStart: 0,            // tilt (0 top-down, 1 fully tilted) at which they start to shrink
+    shrinkEnd: 0.35,           // tilt at which they are gone
+  },
+
+  // Station columns, once the camera tilts: departures and arrivals in the hour
   stations: {
     maxHeight: 6000,           // m, the column of the busiest station and hour
     scale: 'linear',           // linear or sqrt
@@ -52,6 +68,10 @@ export const CONFIG = {
     gap: 0.15,                 // space between the two columns, × their width
     opacity: 1,                // 0–1
     sideShade: 0.5,            // brightness of the darkest side, × the top
+    dimSaturation: 0.15,       // 0 grey to 1 full colour, of the stations not selected, circles too
+    dimBrightness: 0.25,       // 0 black to 1 unchanged, likewise
+    riseStart: 0.1,            // tilt (0 top-down, 1 fully tilted) at which they start to rise
+    riseEnd: 0.7,              // tilt at which they stand at full height
     classes: [
       { id: 'departures', color: '#ffb454' },
       { id: 'arrivals', color: '#4fc3f7' },
@@ -76,7 +96,7 @@ export const CONFIG = {
 
   // Buildings, extruded to their roof height. Too small to see, they turn into shading on the ground
   buildings: {
-    color: '#3a4350',
+    color: '#3d3f43',
     heightScale: 1,            // × true height
     riseStart: 1,              // px tall at which a building starts to rise out of the ground
     riseEnd: 4,                // px tall at which it stands at its full height
@@ -103,9 +123,9 @@ export const CONFIG = {
 
   // Tilt-shift depth of field: sharp around the screen's centre. Grows with the camera's tilt
   dof: {
-    strength: 4.3,             // blur for the distance from the focus
+    strength: 3.4,             // blur for the distance from the focus
     maxBlur: 0.012,            // largest blur radius, fraction of the screen's height
-    sharpRange: 0.06,          // distance from the focus that stays sharp, fraction of the focus distance
+    sharpRange: 0.19,          // distance from the focus that stays sharp, fraction of the focus distance
   },
 
   // Route bullets, by the routes that share a colour (the MTA's: data.ny.gov/d/3uhz-sej2). Letters go black on light colours
@@ -130,15 +150,17 @@ export const CONFIG = {
   // Animation
   hourFade: 0.7,               // s to change from one hour to the next
   viewFade: 0.7,               // s to change between the two views
+  selectFade: 0.3,             // s for the other stations to dim when one is selected
   boroughFade: 0.3,            // s for a borough switched on or off in the legend
 
   // Camera
-  tiltMax: 62,                 // degrees off vertical when zoomed in (tilt follows zoom)
+  tiltMax: 65,                 // degrees off vertical when zoomed in (tilt follows zoom)
   tiltStartDistance: 52000,    // m, the camera starts tilting when closer than this
   tiltFullDistance: 16000,     // m, fully tilted when closer than this
   zoomSpeed: 2.2,              // wheel zoom speed at its fastest (middle of the tilt transition)
   zoomSpeedEnds: 0.45,         // zoom speed at the min / max distances, × zoomSpeed
   zoomMomentum: 0.3,           // s, how long a wheel flick keeps zooming
+  orbitSpeed: 0.35,            // right-drag: 1 = a drag as long as the window is high turns the map once round
   touchZoomSpeed: 1,           // pinch zoom: 1 = the map follows the fingers
   touchTwistSpeed: 1,          // two-finger twist: 1 = the map turns as far as the fingers
   northLockTilt: 0.35,         // below this tilt amount (0–1) rotation is off and the view turns north

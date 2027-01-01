@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { effective } from './resolve.js';
-import { SHARED, FILL_FRAGMENT, fillsOf, strokesOf, fillUniforms } from './symbolDraw.js';
+import { SHARED, DIM_VERTEX, DIM_FRAGMENT, FILL_FRAGMENT, fillsOf, strokesOf, fillUniforms } from './symbolDraw.js';
 
 const MAX_STROKES = 4;
 const styleOf = (cls) => {
@@ -38,11 +38,13 @@ export function createColumns(stations, maxRiders) {
         uniform float uTerrain, uMpp, uMix, uGrow, uMaxHeight, uSqrt, uColWidth, uMinPx, uGap, uShade, uSide;
         varying vec2 vUv;
         varying vec2 vSizePx;
-        varying float vLight;
+        varying float vLight, vDim;
+        ${DIM_VERTEX}
         void main() {
+          vDim = dimOf(gl_InstanceID);
           float v = mix(from, to, uMix);
           float h = (uSqrt > 0.5 ? sqrt(v) : v) * uMaxHeight * uGrow;
-          float w = h > 0.0 ? max(uColWidth, uMinPx * uMpp) : 0.0;
+          float w = h > 0.0 ? max(uColWidth, uMinPx * uMpp) * smoothstep(0.0, 0.15, uGrow) : 0.0;   // thin as it breaks the ground
           vec3 p = vec3(position.x * w + uSide * w * (0.5 + uGap * 0.5) + xz.x, xz.z * uTerrain + position.y * h, position.z * w + xz.y);
           vUv = uv;
           vSizePx = vec2(w, abs(normal.y) > 0.5 ? w : h) / uMpp;
@@ -55,7 +57,8 @@ export function createColumns(stations, maxRiders) {
         uniform int uEdgeCount;
         varying vec2 vUv;
         varying vec2 vSizePx;
-        varying float vLight;
+        varying float vLight, vDim;
+        ${DIM_FRAGMENT}
         ${FILL_FRAGMENT}
         void main() {
           // px on screen to the nearest edge of this face
@@ -70,7 +73,7 @@ export function createColumns(stations, maxRiders) {
             c = vec4(mix(c.rgb, uEdgeColor[i].rgb, a), a + c.a * (1.0 - a));
           }
           if (c.a < 0.003) discard;
-          gl_FragColor = vec4(c.rgb * vLight, c.a);
+          gl_FragColor = vec4(dimmed(c.rgb, vDim) * vLight, c.a);
         }`,
     });
     const mesh = new THREE.Mesh(geometry, material);
@@ -104,6 +107,7 @@ export function createColumns(stations, maxRiders) {
       look.uMinPx.value = c.minWidth;
       look.uGap.value = c.gap;
       look.uShade.value = c.sideShade;
+      SHARED.uDim.value.set(c.dimSaturation, c.dimBrightness);   // the circles' too
       for (const { cls, material } of columns) {
         const style = styleOf(cls);
         const strokes = strokesOf(style, 'polygon').slice(-MAX_STROKES);
@@ -124,11 +128,12 @@ export function createColumns(stations, maxRiders) {
       const p = new THREE.Vector3();
       const w = Math.max(CONFIG.stations.width, CONFIG.stations.minWidth * SHARED.uMpp.value);
       let best = null, near = Infinity;
+      if (!group.visible || look.uGrow.value <= 0) return null;
       columns.forEach(({ cls, to, mesh }, side) => {
         if (!mesh.visible) return;
         for (let i = 0; i < n; i++) {
           const cx = xz.array[i * 3] + (side ? 1 : -1) * w * (0.5 + CONFIG.stations.gap / 2), cz = xz.array[i * 3 + 1], foot = xz.array[i * 3 + 2] * SHARED.uTerrain.value;
-          const h = (look.uSqrt.value ? Math.sqrt(to.array[i]) : to.array[i]) * CONFIG.stations.maxHeight;
+          const h = (look.uSqrt.value ? Math.sqrt(to.array[i]) : to.array[i]) * CONFIG.stations.maxHeight * look.uGrow.value;
           const at = (ax, ay) => { p.set(ax, ay, cz).project(camera); return [(p.x * 0.5 + 0.5) * width, (0.5 - p.y * 0.5) * height, p.z]; };
           const [x0, y0, z0] = at(cx, foot), [x1, y1] = at(cx, foot + h);
           if (z0 > 1 || z0 >= near) continue;

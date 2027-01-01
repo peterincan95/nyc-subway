@@ -183,6 +183,7 @@ export function createCameraRig(camera, domElement) {
 
   function update(dt) {
     controls.zoomSpeed = zoomSpeedFor(controls.getDistance());
+    controls.rotateSpeed = CONFIG.orbitSpeed;
     controls.minDistance = CONFIG.minZoomDistance;
     controls.maxDistance = Math.max(CONFIG.maxZoomDistance, CONFIG.minZoomDistance);
     applyZoomMomentum(dt);

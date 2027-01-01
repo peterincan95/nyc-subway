@@ -4,11 +4,11 @@ A 3D map of trips between New York City subway stations, hour by hour (three.js,
 
 - **Connections**: an arc per pair of stations, with fireflies travelling along it in both directions. Each firefly stands for `CONFIG.fireflies.ridersPerDot` riders.
   Colour is the borough of destination; an arc mixes its two directions' colours by their riders.
-- **Stations**: two columns per station, departures and arrivals in the hour.
+- **Stations**: departures and arrivals in the hour at each station. Looking straight down, two concentric circles; as the camera tilts they shrink away and two columns rise.
 
 With no station selected, the panel shows the network's riders and busiest stations for the hour. The boroughs in the legend switch the trips to each on and off.
 
-Hovering a station names it. Clicking one shows only its connections and opens a panel with its riders, a graph of them through the day, top destinations and top origins for the hour; clicking empty map or Esc clears it.
+Hovering a station names it. Clicking one shows only its connections (in the stations view, it dims the other stations) and opens a panel with its riders, a graph of them through the day, top destinations and top origins for the hour; clicking empty map or Esc clears it.
 
 Left-drag pans, scrolling zooms (and tilts), right-drag orbits once tilted. The arrows by the day and hour step them, as do the left and right arrow keys for the hour. Past midnight is the next day, if the data has one.
 
@@ -86,7 +86,7 @@ Each trip has one hour in the source, so departures and arrivals both use that h
 
 - `src/staticPass.js`: basemap, arcs and columns are drawn into a texture only when something changes. Other frames reuse it and draw only the fireflies, so basemap detail costs nothing while the camera is still.
 - `src/arcs.js`: each frame draws a random part of the arcs (`CONFIG.arcBudget`, adjusting to the computer), brightened so the total light is right. Once the view is still, `CONFIG.smoothFrames` frames are averaged into the full picture with smooth edges.
-- `src/fireflies.js`, `src/columns.js`: moved and sized in shaders; the CPU does nothing per firefly per frame.
+- `src/fireflies.js`, `src/columns.js`, `src/stationCircles.js`: moved and sized in shaders; the CPU does nothing per firefly per frame.
 - `src/lighting.js`: one sun lamp and sky light (`CONFIG.light`), used by the ground, water and buildings. Streets are also darkened by how much sky they see between the buildings, worked out in `prep_ground.py`.
 - `src/shadows.js`: the buildings' shadows, from two depth maps seen from the sun (near and far), redrawn only when the view changes. `CONFIG.light.shadows` switches them off. Buildings that haven't risen cast none; there the sky shading dims the sun instead. The terrain casts none either.
 - `src/basemap.js`: terrain, water and shoreline. The terrain mesh only has the shape; slope and sky shading come from maps (`src/groundMaps.js`).
