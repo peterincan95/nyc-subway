@@ -39,13 +39,14 @@ export const STRINGS = {
     departures: 'Departures',
     arrivals: 'Arrivals',
   },
-  credit: 'Data: MTA, © OpenStreetMap contributors',
+  credit: 'Data: MTA, NYC OTI, USGS, © OpenStreetMap contributors',
   // Layer names, shown in the dev editor
   layers: {
     arcs: 'Arcs',
     fireflies: 'Fireflies',
     stations: 'Station columns',
     stops: 'Station markers',
+    buildings: 'Buildings',
     land: 'Land',
     coast: 'Shoreline',
     water: 'Water',

@@ -9,6 +9,10 @@ import { EFFECTS } from './symbol-effects.js';
 import { loadData, pairsOf } from './data.js';
 import { SHARED } from './symbolDraw.js';
 import { createBasemap } from './basemap.js';
+import { createBuildings } from './buildings.js';
+import { GROUND, loadGroundMaps } from './groundMaps.js';
+import { LIGHT, refreshLight } from './lighting.js';
+import { updateDof } from './depthOfField.js';
 import { createArcs } from './arcs.js';
 import { createFireflies, refreshFireflyLook, updateFireflies, fireflyLook, showClass } from './fireflies.js';
 import { createColumns } from './columns.js';
@@ -38,12 +42,15 @@ async function init() {
   const camera = new THREE.PerspectiveCamera(FOV, 1, 10, 1e6);
   const rig = createCameraRig(camera, canvas);
 
+  let dirty = true;                  // the still layers need drawing again
+
   // ---------- Content: what only changes with the view, and the fireflies drawn every frame ----------
   const still = createStaticPass(renderer);
   const live = new THREE.Scene();
   live.add(still.quad);
   const basemap = createBasemap(data.land, data.coast);
-  still.scene.add(basemap.water, basemap.land, basemap.coast);
+  const buildings = createBuildings(() => { dirty = true; });
+  still.scene.add(basemap.water, basemap.land, basemap.coast, buildings.group);
   const columns = createColumns(stations, maxStationRiders);
   still.scene.add(columns.group);
   const stops = createStops(stations);
@@ -53,12 +60,11 @@ async function init() {
   live.add(dotsGroup);
 
   const stationData = new Float32Array(stations.length * 4);
-  stations.forEach((s, i) => stationData.set([s.x, s.z, Math.max(0, CONFIG.fireflies.classes.findIndex((c) => c.id === s.borough))], i * 4));
+  stations.forEach((s, i) => stationData.set([s.x, s.z, Math.max(0, CONFIG.fireflies.classes.findIndex((c) => c.id === s.borough)), s.y ?? 0], i * 4));
   const stationTexture = new THREE.DataTexture(stationData, stations.length, 1, THREE.RGBAFormat, THREE.FloatType);
   stationTexture.needsUpdate = true;
 
   // ---------- Hour and view ----------
-  let dirty = true;                  // the still layers need drawing again
   let hours = [];                    // { arcs, dots, from, to } , the newest last
   let hourClock = 1;                 // 0–1 through the change of hour
   let viewMix = state.view === 'stations' ? 1 : 0;   // 0 connections, 1 stations
@@ -150,11 +156,13 @@ async function init() {
   // ---------- Settings (also run by the dev editor after each change) ----------
   const shown = { stops: true, arcs: true, fireflies: true, stations: true };   // the editor's eye buttons
   function refresh() {
-    renderer.setClearColor(CONFIG.water.color);
+    refreshLight();
+    renderer.setClearColor(LIGHT.uHaze.value);
     SHARED.uFog.value = CONFIG.fogAmount;
     SHARED.uEdgeFade.value.set(CONFIG.edgeFadeStart, Math.max(CONFIG.edgeFadeEnd, CONFIG.edgeFadeStart + 1));
     SHARED.uArcHeight.value = CONFIG.arcs.height;
     basemap.refresh();
+    buildings.refresh();
     columns.refresh();
     refreshFireflyLook();
     for (const h of hours) { h.arcs.refresh(); h.dots.refresh(); }
@@ -203,6 +211,8 @@ async function init() {
     if (view.elements.some((e, i) => Math.abs(e - lastView.elements[i]) > 1e-5 * Math.max(1, Math.abs(e)))) { lastView.copy(view); dirty = true; }
     SHARED.uZoomDistance.value = rig.distance;
     SHARED.uMpp.value = (2 * rig.distance * Math.tan(THREE.MathUtils.degToRad(FOV / 2))) / SHARED.uViewport.value.y;
+    GROUND.uMppPer.value = SHARED.uMpp.value / rig.distance;
+    updateDof(camera, rig.tiltAmount, rig.distance);
     updateFireflies(dt, rig.tiltAmount);
     picker.update();
     const smoothing = !dirty && still.samples < 1 + CONFIG.smoothFrames;
@@ -211,6 +221,7 @@ async function init() {
     if (dirty || smoothing) {
       if (drewStill) tuneBudget(timer.getDelta());
       for (const h of hours) h.arcs.sample(budget / hours.length, smoothing ? still.samples : 0);
+      if (!smoothing) buildings.update(camera);
       still.render(camera, smoothing);
       stats.still++;
       drewStill = true;
@@ -224,6 +235,7 @@ async function init() {
   }
 
   refresh();
+  loadGroundMaps(() => { dirty = true; }).catch(console.error);
   new ResizeObserver(resize).observe(canvas);
   await setHour(state.hour);
   hourClock = columnClock = 1 - 1e-6;             // the first hour shows at once
@@ -232,13 +244,14 @@ async function init() {
 
   // ---------- Dev editor (dev server only; not in builds) ----------
   if (import.meta.env.DEV) {
-    window.__viz = { select, CONFIG, renderer, rig, camera, state, stats, frame, still, live, refresh, data, get hours() { return hours; } };
+    window.__viz = { shown, select, buildings, basemap, CONFIG, renderer, rig, camera, state, stats, frame, still, live, refresh, data, get hours() { return hours; } };
     const { registerEditor } = await import('./devEditor.js');
     registerEditor({
       refresh, rig, camera, canvas, columns, state, stats, renderer, shown,
       redraw: () => { dirty = true; },
       showClass,
-      groups: basemap,
+      groups: { ...basemap, buildings: buildings.group },
+      basemap, buildings,
       counts: () => ({ arcs: hours.at(-1)?.arcs.drawn ?? 0, fireflies: hours.at(-1)?.dots.count ?? 0 }),
     });
   }

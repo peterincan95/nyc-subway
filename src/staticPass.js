@@ -7,6 +7,7 @@
 // crashed the page). Once nothing changes, the layers are drawn a few more times, one per
 // frame, each shifted by part of a pixel, and averaged.
 import * as THREE from 'three';
+import { DOF, DOF_FRAGMENT, dofOn } from './depthOfField.js';
 
 export function createStaticPass(renderer) {
   const scene = new THREE.Scene();
@@ -29,7 +30,7 @@ export function createStaticPass(renderer) {
   quad.geometry.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 0, 2, 0, 0, 2]), 2));
   quad.frustumCulled = false;
   quad.renderOrder = -1;
-  let target = null, average = null;
+  let target = null, average = null, blurred = null;
   let samples = 0;
   const blend = new THREE.ShaderMaterial({
     uniforms: { uColor: { value: null }, uWeight: { value: 1 } },
@@ -43,6 +44,17 @@ export function createStaticPass(renderer) {
       varying vec2 vUv;
       void main() { gl_FragColor = vec4(texture2D(uColor, vUv).rgb, uWeight); }`,
   });
+  const blur = new THREE.ShaderMaterial({
+    uniforms: { ...DOF, uColor: { value: null }, uDepth: { value: null }, uSize: { value: new THREE.Vector2(1, 1) }, uTurn: { value: 0 }, uTaps: { value: 1 } },
+    depthTest: false,
+    depthWrite: false,
+    vertexShader: composite.vertexShader,
+    fragmentShader: DOF_FRAGMENT,
+  });
+  const blurQuad = new THREE.Mesh(quad.geometry, blur);
+  blurQuad.frustumCulled = false;
+  const blurScene = new THREE.Scene().add(blurQuad);
+  const TAPS = 24;                 // samples per frame; the averaged frames add up
   const blendQuad = new THREE.Mesh(quad.geometry, blend);
   blendQuad.frustumCulled = false;
   const blendScene = new THREE.Scene().add(blendQuad);
@@ -55,12 +67,14 @@ export function createStaticPass(renderer) {
     get samples() { return samples; },
     setSize(w, h) {
       if (target && target.width === w && target.height === h) return;
-      for (const t of [target, average]) { t?.depthTexture?.dispose(); t?.dispose(); }
+      for (const t of [target, average, blurred]) { t?.depthTexture?.dispose(); t?.dispose(); }
       // Half floats: very faint arcs still add up
       target = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthTexture: new THREE.DepthTexture(w, h, THREE.UnsignedIntType) });
       average = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false });
-      composite.uniforms.uDepth.value = target.depthTexture;
-      blend.uniforms.uColor.value = target.texture;
+      blurred = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false });
+      composite.uniforms.uDepth.value = blur.uniforms.uDepth.value = target.depthTexture;
+      blur.uniforms.uColor.value = target.texture;
+      blur.uniforms.uSize.value.set(w, h);
     },
     /** Draw the layers. more: nothing has changed, add a shifted sample to the average. */
     render(camera, more = false) {
@@ -70,8 +84,17 @@ export function createStaticPass(renderer) {
       renderer.setRenderTarget(target);
       renderer.clear();
       renderer.render(scene, camera);
+      let drawn = target.texture;
+      if (dofOn()) {
+        blur.uniforms.uTurn.value = samples * 2.39996323 * 0.37;
+        blur.uniforms.uTaps.value = TAPS;
+        renderer.setRenderTarget(blurred);
+        renderer.render(blurScene, camera);
+        drawn = blurred.texture;
+      }
       if (more) {
         camera.clearViewOffset();
+        blend.uniforms.uColor.value = drawn;
         // The first shifted sample replaces the average, the rest join it
         blend.uniforms.uWeight.value = 1 / (samples - 1);
         renderer.setRenderTarget(average);
@@ -79,7 +102,7 @@ export function createStaticPass(renderer) {
         renderer.render(blendScene, camera);
         renderer.autoClear = true;
       }
-      composite.uniforms.uColor.value = more ? average.texture : target.texture;
+      composite.uniforms.uColor.value = more ? average.texture : drawn;
       renderer.setRenderTarget(null);
     },
   };

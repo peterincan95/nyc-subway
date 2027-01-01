@@ -3,7 +3,7 @@ import { editor } from 'carto-dev-editor';
 import { CONFIG } from './config.js';
 import { STRINGS } from './strings.js';
 
-export function registerEditor({ refresh, rig, camera, canvas, columns, state, stats, renderer, shown, redraw, groups, counts, showClass }) {
+export function registerEditor({ refresh, rig, camera, canvas, columns, state, stats, renderer, shown, redraw, groups, basemap, buildings, counts, showClass }) {
   const num = (min, max, step, unit, label) => ({ type: 'number', min, max, step, ...(unit && { unit }), ...(label && { label }) });
   const symbol = (...replaces) => ({ type: 'symbol', replaces });
   const color = { type: 'color' }, opacity = { type: 'opacity' };
@@ -15,7 +15,7 @@ export function registerEditor({ refresh, rig, camera, canvas, columns, state, s
 
   editor.register('settings', {
     refresh,
-    main: ['CONFIG.fogAmount', 'CONFIG.hourFade', 'CONFIG.tiltMax', 'CONFIG.tiltStartDistance', 'CONFIG.tiltFullDistance'],
+    main: ['CONFIG.light', 'CONFIG.dof', 'CONFIG.fogAmount', 'CONFIG.hourFade', 'CONFIG.tiltMax', 'CONFIG.tiltStartDistance', 'CONFIG.tiltFullDistance'],
     fields: {
       'CONFIG.dataPath': false,
       'CONFIG.arcBudget': { min: 1000, max: 60000, step: 500 },
@@ -24,6 +24,14 @@ export function registerEditor({ refresh, rig, camera, canvas, columns, state, s
       'CONFIG.startHour': { min: 0, max: 23, step: 1 },
       'CONFIG.smoothFrames': { min: 0, max: 128, step: 1 },
       'CONFIG.maxPixelRatio': { min: 0.5, max: 3, step: 0.25 },
+      'CONFIG.light.sunDirection': { min: 0, max: 360, step: 1, unit: '°' },
+      'CONFIG.light.sunHeight': { min: 0, max: 90, step: 1, unit: '°' },
+      'CONFIG.light.sunIntensity': { min: 0, max: 4, step: 0.05 },
+      'CONFIG.light.skyIntensity': { min: 0, max: 4, step: 0.05 },
+      'CONFIG.light.aoIntensity': { min: 0, max: 4, step: 0.05 },
+      'CONFIG.dof.strength': { min: 0, max: 15, step: 0.1 },
+      'CONFIG.dof.maxBlur': { min: 0, max: 0.04, step: 0.001 },
+      'CONFIG.dof.sharpRange': { min: 0, max: 1, step: 0.01 },
       'CONFIG.fogAmount': { min: 0, max: 1, step: 0.01 },
       'CONFIG.tiltMax': { min: 0, max: 80, unit: '°' },
       'CONFIG.tiltStartDistance': { min: 5000, max: 95000, step: 500, unit: 'm' },
@@ -107,8 +115,17 @@ export function registerEditor({ refresh, rig, camera, canvas, columns, state, s
     basemap: [
       layer('stops', 'point', shownBy('stops'), { symbol: symbol(), color, size: num(0, 16, 0.5, 'px'), opacity }),
       layer('coast', 'line', groupBy('coast'), { symbol: symbol('width'), color, opacity, width: num(0.25, 6, 0.25, 'px') }),
-      layer('land', 'polygon', groupBy('land'), { symbol: symbol(), color, opacity }),
-      layer('water', 'polygon', groupBy('water'), { symbol: symbol(), color }),
+      layer('buildings', 'polygon', { get: () => groups.buildings.visible, set: (v) => { groups.buildings.visible = v; basemap.showBuildings(v); redraw(); } }, {
+        symbol: symbol(), color,
+        heightScale: num(0, 5, 0.1, '×'),
+        riseStart: num(0, 20, 0.1, 'px'),
+        riseEnd: num(0.1, 40, 0.1, 'px'),
+        farRelief: num(0, 2, 0.05),
+        detail: num(0.25, 4, 0.05, '×'),
+        keepTiles: num(30, 400, 10),
+      }),
+      layer('land', 'polygon', groupBy('land'), { symbol: symbol(), color, opacity, exaggeration: num(0, 10, 0.1, '×') }),
+      layer('water', 'polygon', groupBy('water'), { symbol: symbol(), color, roughness: num(0.02, 1, 0.01), glint: num(0, 5, 0.05), sheen: num(0, 3, 0.01) }),
     ],
   });
 
@@ -122,6 +139,8 @@ export function registerEditor({ refresh, rig, camera, canvas, columns, state, s
         Arcs: arcs,
         'Arcs per frame': Math.round(stats.budget()),
         Fireflies: fireflies,
+        Buildings: buildings.stats.shown,
+        'Building tiles': `${buildings.stats.tiles} drawn, ${buildings.stats.loaded} loaded`,
         'Still layers redrawn': `${stats.still} of ${stats.frames} frames`,
         'Geometries, textures': `${renderer.info.memory.geometries}, ${renderer.info.memory.textures}`,
       };

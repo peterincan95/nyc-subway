@@ -13,6 +13,7 @@ export const SHARED = {
   uFog: { value: 0 },
   uEdgeFade: { value: new THREE.Vector2(1, 2) },
   uArcHeight: { value: 0 },
+  uTerrain: { value: 1 },                          // vertical exaggeration of the ground
   uClassColor: { value: Array.from({ length: 8 }, () => new THREE.Vector3(1, 1, 1)) },   // by borough, linear
   uClassOn: { value: new Array(8).fill(1) },       // 0–1, boroughs switched on in the legend
 };

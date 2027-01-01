@@ -2,7 +2,7 @@
 // connections view
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
-import { EVERYWHERE } from './symbolDraw.js';
+import { EVERYWHERE, SHARED } from './symbolDraw.js';
 import { drawMarkers, markerExtent } from './symbol.js';
 import { ICONS } from './icons.js';
 
@@ -14,9 +14,9 @@ export function createStops(stations) {
   sprite.premultiplyAlpha = true;
   sprite.colorSpace = THREE.SRGBColorSpace;
   const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(stations.flatMap((s) => [s.x, 0, s.z])), 3));
+  geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(stations.flatMap((s) => [s.x, s.y ?? 0, s.z])), 3));
   geometry.boundingSphere = EVERYWHERE;
-  const uniforms = { uSprite: { value: sprite }, uSize: { value: 1 }, uOpacity: { value: 1 }, uFade: { value: 1 } };
+  const uniforms = { uTerrain: SHARED.uTerrain, uSprite: { value: sprite }, uSize: { value: 1 }, uOpacity: { value: 1 }, uFade: { value: 1 } };
   const points = new THREE.Points(geometry, new THREE.ShaderMaterial({
     transparent: true,
     depthTest: false,
@@ -26,8 +26,8 @@ export function createStops(stations) {
     blendDst: THREE.OneMinusSrcAlphaFactor,
     uniforms,
     vertexShader: `
-      uniform float uSize;
-      void main() { gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); gl_PointSize = uSize; }`,
+      uniform float uSize, uTerrain;
+      void main() { gl_Position = projectionMatrix * viewMatrix * vec4(position * vec3(1.0, uTerrain, 1.0), 1.0); gl_PointSize = uSize; }`,
     fragmentShader: `
       uniform sampler2D uSprite;
       uniform float uOpacity, uFade;

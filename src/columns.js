@@ -15,7 +15,7 @@ export function createColumns(stations, maxRiders) {
   const n = stations.length;
   const group = new THREE.Group();
   const box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
-  const xz = new THREE.InstancedBufferAttribute(new Float32Array(stations.flatMap((s) => [s.x, s.z])), 2);
+  const xz = new THREE.InstancedBufferAttribute(new Float32Array(stations.flatMap((s) => [s.x, s.z, s.y ?? 0])), 3);   // and the ground's height
   const look = {
     uMix: { value: 1 }, uGrow: { value: 1 }, uMaxHeight: { value: 1 }, uSqrt: { value: 0 },
     uColWidth: { value: 1 }, uMinPx: { value: 1 }, uGap: { value: 0 }, uShade: { value: 1 },
@@ -33,9 +33,9 @@ export function createColumns(stations, maxRiders) {
       transparent: true,
       uniforms: { ...SHARED, ...look, uSide: { value: side ? 1 : -1 } },
       vertexShader: /* glsl */ `
-        attribute vec2 xz;
+        attribute vec3 xz;
         attribute float from, to;
-        uniform float uMpp, uMix, uGrow, uMaxHeight, uSqrt, uColWidth, uMinPx, uGap, uShade, uSide;
+        uniform float uTerrain, uMpp, uMix, uGrow, uMaxHeight, uSqrt, uColWidth, uMinPx, uGap, uShade, uSide;
         varying vec2 vUv;
         varying vec2 vSizePx;
         varying float vLight;
@@ -43,7 +43,7 @@ export function createColumns(stations, maxRiders) {
           float v = mix(from, to, uMix);
           float h = (uSqrt > 0.5 ? sqrt(v) : v) * uMaxHeight * uGrow;
           float w = h > 0.0 ? max(uColWidth, uMinPx * uMpp) : 0.0;
-          vec3 p = vec3(position.x * w + uSide * w * (0.5 + uGap * 0.5) + xz.x, position.y * h, position.z * w + xz.y);
+          vec3 p = vec3(position.x * w + uSide * w * (0.5 + uGap * 0.5) + xz.x, xz.z * uTerrain + position.y * h, position.z * w + xz.y);
           vUv = uv;
           vSizePx = vec2(w, abs(normal.y) > 0.5 ? w : h) / uMpp;
           vLight = normal.y > 0.5 ? 1.0 : mix(uShade, 1.0, 0.35 + 0.35 * dot(normal.xz, vec2(-0.6, 0.8)));
@@ -127,14 +127,14 @@ export function createColumns(stations, maxRiders) {
       columns.forEach(({ cls, to, mesh }, side) => {
         if (!mesh.visible) return;
         for (let i = 0; i < n; i++) {
-          const cx = xz.array[i * 2] + (side ? 1 : -1) * w * (0.5 + CONFIG.stations.gap / 2), cz = xz.array[i * 2 + 1];
+          const cx = xz.array[i * 3] + (side ? 1 : -1) * w * (0.5 + CONFIG.stations.gap / 2), cz = xz.array[i * 3 + 1], foot = xz.array[i * 3 + 2] * SHARED.uTerrain.value;
           const h = (look.uSqrt.value ? Math.sqrt(to.array[i]) : to.array[i]) * CONFIG.stations.maxHeight;
           const at = (ax, ay) => { p.set(ax, ay, cz).project(camera); return [(p.x * 0.5 + 0.5) * width, (0.5 - p.y * 0.5) * height, p.z]; };
-          const [x0, y0, z0] = at(cx, 0), [x1, y1] = at(cx, h);
+          const [x0, y0, z0] = at(cx, foot), [x1, y1] = at(cx, foot + h);
           if (z0 > 1 || z0 >= near) continue;
           const dx = x1 - x0, dy = y1 - y0;
           const t = Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy || 1)));
-          const reach = Math.max(4, (Math.abs(at(cx + w / 2, 0)[0] - x0)) + 2);
+          const reach = Math.max(4, (Math.abs(at(cx + w / 2, foot)[0] - x0)) + 2);
           if (Math.hypot(x0 + dx * t - x, y0 + dy * t - y) <= reach) { best = { cls, station: i }; near = z0; }
         }
       });

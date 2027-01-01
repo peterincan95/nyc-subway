@@ -59,9 +59,48 @@ export const CONFIG = {
   },
 
   // Basemap
-  water: { color: '#0a0f16' },
-  land: { color: '#1a2029', opacity: 1 },
+  water: {
+    color: '#0a0f16',
+    roughness: 0.28,           // 0–1, lower = tighter, brighter sun glint
+    glint: 0.95,               // strength of the sun's glint
+    sheen: 0.68,               // strength of the sky reflected at flat angles
+  },
+  land: {
+    color: '#1a2029',
+    opacity: 1,
+    exaggeration: 1.5,         // × true height, of the terrain
+  },
   coast: { color: '#43505f', opacity: 0.9, width: 1 },
+
+  // Buildings, extruded to their roof height. Too small to see, they turn into shading on the ground
+  buildings: {
+    color: '#3a4350',
+    heightScale: 1,            // × true height
+    riseStart: 1,              // px tall at which a building starts to rise out of the ground
+    riseEnd: 4,                // px tall at which it stands at its full height
+    farRelief: 0.35,           // how much distant buildings still catch the sun, 0 = flat
+    detail: 1,                 // higher = finer buildings further away (slower)
+    keepTiles: 120,            // tiles kept loaded
+  },
+
+  // Light
+  light: {
+    sunDirection: 308,         // degrees clockwise from north, where the sun is
+    sunHeight: 40,             // degrees above the horizon
+    sunColor: '#fff1dc',
+    sunIntensity: 1.1,
+    skyColor: '#c4d3e0',
+    groundColor: '#2a3036',    // light from below, on walls
+    skyIntensity: 0.8,
+    aoIntensity: 1.35,         // how dark streets get between buildings
+  },
+
+  // Tilt-shift depth of field: sharp around the screen's centre. Grows with the camera's tilt
+  dof: {
+    strength: 4.3,             // blur for the distance from the focus
+    maxBlur: 0.012,            // largest blur radius, fraction of the screen's height
+    sharpRange: 0.06,          // distance from the focus that stays sharp, fraction of the focus distance
+  },
 
   // Route bullets, by the routes that share a colour (the MTA's: data.ny.gov/d/3uhz-sej2). Letters go black on light colours
   routeColors: {

@@ -1,6 +1,7 @@
 // Hovering a station names it, clicking selects it, clicking empty map (or Esc) clears it.
 // Rings and the name are HTML over the map, placed each frame.
 import * as THREE from 'three';
+import { CONFIG } from './config.js';
 
 const REACH = 14;          // px from a station that still counts as on it
 const REACH_TOUCH = 24;
@@ -14,7 +15,7 @@ export function createStationPicker(canvas, { stations, camera, hitOther, onSele
   let hovered = -1, selected = -1, pointer = null, press = null;
 
   const project = (i) => {
-    p.set(stations[i].x, 0, stations[i].z).project(camera);
+    p.set(stations[i].x, (stations[i].y ?? 0) * CONFIG.land.exaggeration, stations[i].z).project(camera);
     return p.z > 1 ? null : { x: (p.x * 0.5 + 0.5) * canvas.clientWidth, y: (0.5 - p.y * 0.5) * canvas.clientHeight };
   };
   function stationAt(x, y, reach) {

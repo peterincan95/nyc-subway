@@ -7,6 +7,7 @@ import { ARC_GLSL, STEPS, arcLengthTable } from './arcShape.js';
 import { drawMarkers, markerExtent } from './symbol.js';
 import { ICONS } from './icons.js';
 import { effective } from './resolve.js';
+import { DOF, DOF_GLSL } from './depthOfField.js';
 
 // Repeatable random number, 0–1, for a pair and a counter: a pair keeps its dots between redraws
 function rand(a, b, k) {
@@ -131,7 +132,7 @@ export function createFireflies(pairs, stationTexture, riderStep) {
     blending: THREE.CustomBlending,
     blendSrc: THREE.OneFactor,
     blendDst: THREE.OneFactor,
-    uniforms: { ...SHARED, ...look, uFade: fade, uStations: { value: stationTexture } },
+    uniforms: { ...SHARED, ...DOF, ...look, uFade: fade, uStations: { value: stationTexture } },
     vertexShader: /* glsl */ `
       uniform float uTime, uSize, uSpeed, uEndFade, uPerspective, uLength, uPixelRatio, uZoomDistance;
       uniform float uAlong[${STEPS + 1}];
@@ -139,14 +140,16 @@ export function createFireflies(pairs, stationTexture, riderStep) {
       attribute vec4 dot4;
       varying float vLight;
       varying float vClass;
+      uniform vec2 uViewport;
       ${ARC_GLSL}
+      ${DOF_GLSL}
       void main() {
         // dot4: from, to, where it starts (0–1), variation (0–1)
-        vec2 a = stationAt(dot4.x), b = stationAt(dot4.y);
+        vec3 a = stationAt(dot4.x), b = stationAt(dot4.y);
         vClass = stationClass(dot4.y);
         float on = uClassOn[int(vClass + 0.5)];
         if (on <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0; return; }
-        float len = max(distance(a, b) * uLength, 1.0);
+        float len = max(distance(a.xy, b.xy) * uLength, 1.0);
         float s = fract(dot4.z / 65535.0 + uTime * uSpeed / len);
         float k = s * ${STEPS}.0;
         int i = min(int(k), ${STEPS - 1});
@@ -156,7 +159,8 @@ export function createFireflies(pairs, stationTexture, riderStep) {
         float depth = mix(1.0, clamp(uZoomDistance / max(gl_Position.w, 1.0), 0.2, 4.0), uPerspective);
         float size = uSize * uPixelRatio * depth * mix(0.8, 1.2, dot4.w / 65535.0);
         // Too small to draw at its size: draw it dimmer instead, so it doesn't flicker
-        float shown = max(size, 2.0);
+        // Out of focus: its light spread over a larger disc
+        float shown = max(size + 2.0 * blurAt(gl_Position.w) * uViewport.y * uPixelRatio, 2.0);
         vLight = on * ends * (size * size) / (shown * shown);
         gl_PointSize = shown;
       }`,

@@ -7,7 +7,8 @@ See README.md for running, data prep and how drawing works.
 - `src/symbol.js`, `effects.js` and `resolve.js` are copies from the editor's `src/shared/`. Don't edit them here.
 - Don't use MSAA on the half-float target in `staticPass.js`: it was very slow on the work laptop's Intel GPU, and the page crashed while it was being tested.
 - Measure GPU cost with `EXT_disjoint_timer_query_webgl2`. Timing around `readPixels` gives wrong figures.
-- Symbol effects not drawn: spread (grow) and band (donut) on land, moves on columns.
+- Symbol effects not drawn: spread (grow) and band (donut) on land, moves on columns, outlines and moves on buildings.
+- DEM tiles must be read with GDAL: Pillow returns made-up heights for their empty ocean blocks.
 
 ## Peter's decisions (don't re-ask)
 
@@ -19,4 +20,4 @@ See README.md for running, data prep and how drawing works.
 - Switching a borough off in the legend hides trips to it (fireflies, and that direction of each arc). An arc goes only when neither direction is left. Panel figures don't change.
 - The overview's riders are trips (each counted once), so its stations' riders, departures plus arrivals, add up to twice that.
 - One firefly is 10 riders to start with; it will probably end up near 1.
-- Planned for later: colour by other values, a full week, a more complex basemap.
+- Planned for later: colour by other values, a full week, light that follows the time of day.

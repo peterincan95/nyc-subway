@@ -31,7 +31,12 @@ The dev server is at http://localhost:5202. `npm run build` writes `dist/`.
 | Source | Where |
 | --- | --- |
 | MTA Subway Origin-Destination Ridership Estimate (CSV), MTA Subway Stations (GeoJSON) | `data/` |
+| NYC Building Footprints (`NYCBuildings.geojson`) | `data/` |
+| USGS 3DEP elevation | `data/dem/`, downloaded by `fetch_dem.py` |
+| OSM rivers | `data/osm_water.json`, downloaded by `fetch_rivers.py` |
 | OSM land and water polygons | `../shared-data/osm/` (or `$SHARED_DATA`) |
+
+`$NYC_SUBWAY_DATA` points the scripts at another `data/` folder (from a git worktree, say).
 
 Python 3 with `pandas numpy pyogrio pyproj shapely>=2.1`:
 
@@ -40,8 +45,38 @@ python -u scripts/prep_ridership.py
 ```
 
 ```powershell
+python -u scripts/fetch_dem.py
+```
+
+```powershell
+python -u scripts/read_buildings.py
+```
+
+With ArcGIS Pro's Python, which has GDAL and numba (the OSM rivers, which OSM's sea polygons leave out):
+
+```powershell
+& "C:/Program Files/ArcGIS/Pro/bin/Python/envs/arcgispro-py3/python.exe" -u scripts/fetch_rivers.py
+```
+
+```powershell
 python -u scripts/prep_basemap.py
 ```
+
+And the rest with ArcGIS Pro's Python again:
+
+```powershell
+& "C:/Program Files/ArcGIS/Pro/bin/Python/envs/arcgispro-py3/python.exe" -u scripts/prep_terrain.py
+```
+
+```powershell
+& "C:/Program Files/ArcGIS/Pro/bin/Python/envs/arcgispro-py3/python.exe" -u scripts/prep_ground.py
+```
+
+```powershell
+& "C:/Program Files/ArcGIS/Pro/bin/Python/envs/arcgispro-py3/python.exe" -u scripts/prep_buildings.py
+```
+
+`prep_terrain.py` also writes the stations' heights into `stations.json`: run it again after `prep_ridership.py`.
 
 `prep_ridership.py` reads every `MTA_Subway_Origin-Destination*.csv` in `data/` and writes each day of the week it finds, one file per hour. The app shows the first day (`DAY` in `src/main.js`); more days need a day picker.
 
@@ -52,4 +87,8 @@ Each trip has one hour in the source, so departures and arrivals both use that h
 - `src/staticPass.js`: basemap, arcs and columns are drawn into a texture only when something changes. Other frames reuse it and draw only the fireflies, so basemap detail costs nothing while the camera is still.
 - `src/arcs.js`: each frame draws a random part of the arcs (`CONFIG.arcBudget`, adjusting to the computer), brightened so the total light is right. Once the view is still, `CONFIG.smoothFrames` frames are averaged into the full picture with smooth edges.
 - `src/fireflies.js`, `src/columns.js`: moved and sized in shaders; the CPU does nothing per firefly per frame.
-- New basemap layers go in `src/basemap.js`, as groups in the same scene. Solid ones should write depth, so arcs and fireflies pass behind them.
+- `src/lighting.js`: one sun lamp and sky light (`CONFIG.light`), used by the ground, water and buildings. No cast shadows: streets are darkened by how much sky they see between the buildings, worked out in `prep_ground.py`.
+- `src/basemap.js`: terrain, water and shoreline. The terrain mesh only has the shape; slope and sky shading come from maps (`src/groundMaps.js`).
+- `src/buildings.js`: 1.08 million buildings in tiles of three levels of detail, loaded as needed: every building; neighbours of similar height merged; blocks as a few masses with towers kept apart. A building rises out of the ground once it is `riseStart` px tall. Below that the ground's maps show it, averaged to the pixel, so the city keeps its texture from afar without flickering.
+- `src/depthOfField.js`: tilt-shift blur of the still layers, by distance from the screen's centre (`CONFIG.dof`). Fireflies blur themselves to match.
+- New basemap layers go in `src/basemap.js`, as groups in the same scene. Solid ones should write depth, so arcs and fireflies pass behind them, and take their light from `lighting.js`.

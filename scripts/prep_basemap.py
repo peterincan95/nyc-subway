@@ -1,7 +1,9 @@
-"""OSM land and water polygons -> public/data/land.bin and coast.bin.
+"""OSM land and water polygons -> public/data/coast.bin, and data/.cache/land.npy for prep_terrain.py.
 
-land.bin    Uint32 vertex count, Uint32 index count, Float32 x,z per vertex, Uint32 indices
 coast.bin   Float32 x0,z0,x1,z1,distance along the line, per segment
+land.npy    the land as WKB polygons, in world metres
+
+OSM's sea ends where a river's mouth does, so the tidal rivers of fetch_rivers.py are cut out of the land.
 
 Run: python -u scripts/prep_basemap.py
 """
@@ -9,7 +11,7 @@ import numpy as np
 import pyogrio
 import shapely
 
-from common import OUT, SHARED, to_world
+from common import CACHE, OUT, SHARED, to_world
 
 REGION = (-75.15, 39.85, -72.75, 41.55)   # lon/lat: everything the map can show
 CITY = (-74.3, 40.48, -73.65, 40.95)      # kept in detail
@@ -45,23 +47,27 @@ print(f"land + water cover the region to within {gap:.2e}; overlap {shapely.inte
 assert abs(gap) < 1e-3
 
 print("simplifying", flush=True)
-land, city = project(land_ll), project(shapely.segmentize(shapely.box(*CITY), 0.01))
+sea = project(water_ll)
+rivers = shapely.from_wkb(np.load(CACHE / "rivers.npy", allow_pickle=True))
+joined, found = np.zeros(len(rivers), bool), True
+reach = shapely.buffer(sea, 5)
+while found:                              # those touching the sea, then those touching them, and so on
+    new = ~joined & shapely.intersects(rivers, reach)
+    found = new.any()
+    joined |= new
+    if found:
+        reach = shapely.buffer(shapely.union_all(rivers[new]), 5)
+print(f"{joined.sum()} of {len(rivers)} rivers join the sea, {shapely.area(rivers[joined]).sum() / 1e6:.0f} km2", flush=True)
+# A little wider than mapped, so no thread of land is left where two pieces meet
+land = shapely.difference(project(land_ll), shapely.union_all(shapely.buffer(rivers[joined], 2)))
+city = project(shapely.segmentize(shapely.box(*CITY), 0.01))
 fine = shapely.union_all(polygons(shapely.intersection(shapely.simplify(land, CITY_TOLERANCE), city), MIN_AREA[0]))
 coarse = shapely.union_all(polygons(shapely.difference(shapely.simplify(land, REGION_TOLERANCE), city), MIN_AREA[1]))
 land = shapely.union_all([fine, coarse], grid_size=0.1)
 polys = polygons(land, MIN_AREA[0])
 
-print("triangulating", flush=True)
-tris = shapely.get_parts(shapely.constrained_delaunay_triangles(shapely.MultiPolygon(polys)))
-corners = shapely.get_coordinates(tris).reshape(-1, 4, 2)[:, :3]
-verts, idx = np.unique(corners.reshape(-1, 2), axis=0, return_inverse=True)
-area = abs((corners[:, 1, 0] - corners[:, 0, 0]) * (corners[:, 2, 1] - corners[:, 0, 1])
-           - (corners[:, 1, 1] - corners[:, 0, 1]) * (corners[:, 2, 0] - corners[:, 0, 0])).sum() / 2
-assert abs(area / sum(p.area for p in polys) - 1) < 1e-6, "triangles don't cover the land"
-with open(OUT / "land.bin", "wb") as f:
-    np.array([len(verts), idx.size], "<u4").tofile(f)
-    verts.astype("<f4").tofile(f)
-    idx.astype("<u4").ravel().tofile(f)
+CACHE.mkdir(parents=True, exist_ok=True)
+np.save(CACHE / "land.npy", np.array(shapely.to_wkb(polys)), allow_pickle=True)
 
 # Shorelines: the land's edges, without the ones that only follow the region's border
 frame = shapely.buffer(project(shapely.segmentize(box, 0.01)).exterior, 60)
@@ -73,4 +79,4 @@ for line in lines:
     segs.append(np.column_stack([c[:-1], c[1:], d[:-1]]))
 segs = np.concatenate(segs).astype("<f4")
 segs.tofile(OUT / "coast.bin")
-print(f"{len(polys)} polygons, {len(verts)} vertices, {len(tris)} triangles, {len(segs)} shoreline segments")
+print(f"{len(polys)} polygons, {len(segs)} shoreline segments")

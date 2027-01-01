@@ -72,7 +72,7 @@ export function createArcs(pairs, stationTexture, riderStep, selected = false) {
       ${RIBBON_VERTEX}
       ${ARC_GLSL}
       void main() {
-        vec2 a = stationAt(pair.x), b = stationAt(pair.y);
+        vec3 a = stationAt(pair.x), b = stationAt(pair.y);
         int classA = int(stationClass(pair.x) + 0.5), classB = int(stationClass(pair.y) + 0.5);
         float onA = pair.w > 0.0 ? uClassOn[classA] : 0.0, onB = pair.z > 0.0 ? uClassOn[classB] : 0.0;
         float toA = pair.w * onA, toB = pair.z * onB;      // riders going to a, to b
@@ -88,7 +88,7 @@ export function createArcs(pairs, stationTexture, riderStep, selected = false) {
         if (turn * uFloor >= vRiders) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
         vRiders = max(vRiders, uFloor);
         gl_Position = ribbon(m * vec4(arcPoint(a, b, t), 1.0), m * vec4(arcPoint(a, b, t0), 1.0),
-          m * vec4(arcPoint(a, b, t1), 1.0), position.y, t * distance(a, b));
+          m * vec4(arcPoint(a, b, t1), 1.0), position.y, t * distance(a.xy, b.xy));
       }`,
     fragmentShader: /* glsl */ `
       uniform float uFade;
