@@ -48,7 +48,9 @@ const VERTEX = /* glsl */ `
       vSky = mix(street, mix(street, 1.0, clamp(top / 60.0, 0.3, 1.0)), position.y);
       p.y = mix(foot, ground + top, position.y);
     #else
-      if (up <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+      // Not risen: under the ground. Not off the screen: where only part of a roof has risen, that
+      // would stretch it across the map, and its shadow with it
+      if (up <= 0.0) p.y -= 30.0;
       vNormal = vec3(0.0, 1.0, 0.0);
       vSky = 1.0;
       p.y += height * uTallScale * up;
