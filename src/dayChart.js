@@ -1,4 +1,4 @@
-// A station's riders in each hour of the day, as a line. Styled in style.css (.day).
+// A station's riders in each hour of the day, a line per series. Styled in style.css (.day).
 // The SVG stretches to the panel's width; text and dots are HTML on top, so they don't.
 import { STRINGS } from './strings.js';
 import { hourText } from './controls.js';
@@ -20,9 +20,9 @@ function niceStep(max) {
   return [1, 2, ...(mag >= 10 ? [2.5] : []), 5, 10].find((m) => m * mag >= raw) * mag;
 }
 
-/** values: riders in each of the 24 hours; hour: the one showing; format: a rider count as text */
-export function dayChart(values, hour, format) {
-  const max = Math.max(...values), step = niceStep(max);
+/** series: [{ color, values }], values being riders in each of the 24 hours; hour: the one showing; format: a rider count as text; onHour: an hour was clicked */
+export function dayChart(series, hour, format, onHour) {
+  const max = Math.max(...series.flatMap((s) => s.values)), step = niceStep(max);
   const top = Math.max(1, Math.ceil(max / step)) * step;
   const y = (n) => 100 - (n / top) * 100;    // %
   const at = (className, left, topPct) => {
@@ -45,24 +45,41 @@ export function dayChart(values, hour, format) {
     label.style.left = `${x(h)}%`;
     plot.append(label);
   }
-  const points = [...values].map((n, h) => `${x(h)},${y(n)}`).join(' ');
-  plot.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="${points}" /></svg>`);
-  plot.append(at('now', x(hour)), at('dot', x(hour), y(values[hour])));
+  const lines = series.map(({ color, values }) => `<polyline points="${values.map((n, h) => `${x(h)},${y(n)}`).join(' ')}" style="stroke: ${color}" />`).join('');
+  const dots = (className, h) => series.map(({ color, values }) => {
+    const dot = at(className, x(h), y(values[h]));
+    dot.style.setProperty('--color', color);
+    return dot;
+  });
+  plot.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>`);
+  plot.append(at('now', x(hour)), ...dots('dot', hour));
 
-  // Hovering reads out the nearest hour, in the heading's row
-  const readout = el('span', 'readout'), cursor = at('cursor'), dot = at('dot hover');
-  cursor.hidden = dot.hidden = true;
-  plot.append(cursor, dot);
-  plot.addEventListener('pointermove', (e) => {
+  // Hovering reads out the nearest hour, in the heading's row; clicking goes to it
+  const hourAt = (e) => {
     const r = plot.getBoundingClientRect();
-    const h = Math.max(0, Math.min(23, Math.round(((e.clientX - r.left) / r.width) * 23)));
-    cursor.style.left = dot.style.left = `${x(h)}%`;
-    dot.style.top = `${y(values[h])}%`;
-    cursor.hidden = dot.hidden = false;
-    readout.replaceChildren(hourText(h), el('b', '', format(values[h])));
+    return Math.max(0, Math.min(23, Math.round(((e.clientX - r.left) / r.width) * 23)));
+  };
+  plot.addEventListener('click', (e) => onHour(hourAt(e)));
+  const readout = el('span', 'readout'), cursor = at('cursor'), hover = dots('dot hover', hour);
+  const hide = (on) => { for (const e of [cursor, ...hover]) e.hidden = on; };
+  hide(true);
+  plot.append(cursor, ...hover);
+  plot.addEventListener('pointermove', (e) => {
+    const h = hourAt(e);
+    cursor.style.left = `${x(h)}%`;
+    hover.forEach((dot, k) => {
+      dot.style.left = `${x(h)}%`;
+      dot.style.top = `${y(series[k].values[h])}%`;
+    });
+    hide(h === hour);              // the hour showing has its own marks
+    readout.replaceChildren(hourText(h), ...series.map(({ color, values }) => {
+      const n = el('b', '', format(values[h]));
+      n.style.color = color;
+      return n;
+    }));
   });
   plot.addEventListener('pointerleave', () => {
-    cursor.hidden = dot.hidden = true;
+    hide(true);
     readout.replaceChildren();
   });
 

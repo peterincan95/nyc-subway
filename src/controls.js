@@ -64,6 +64,8 @@ export function createControls({ day, hour, view, onTime, onView, onBorough }) {
   return {
     /** The days there is data for, by id */
     setDays(ids) { days = ids; show(); },
+    /** Go to an hour of the day showing */
+    setHour(h) { if (h !== hour) step(h - hour); },
     refresh() {
       boroughLegend();
       document.title = STRINGS.pageTitle;

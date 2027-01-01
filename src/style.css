@@ -229,7 +229,7 @@ button.key[aria-pressed='false'] i { background: none; }
 #station .day h3 { margin: 0; }
 .day .readout { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--text-dim); }
 .day .readout b { margin-left: 6px; color: var(--text); }
-.day .plot { position: relative; height: 84px; margin: 0 4px 42px 32px; }
+.day .plot { cursor: pointer; position: relative; height: 84px; margin: 0 4px 42px 32px; }
 .day .plot::before { content: ''; position: absolute; inset: -8px -8px -24px; }   /* hover area */
 .day .plot > * { position: absolute; pointer-events: none; }
 .day svg { inset: 0; width: 100%; height: 100%; overflow: visible; }
@@ -239,9 +239,9 @@ button.key[aria-pressed='false'] i { background: none; }
 .day .grid span, .day .tick { color: var(--text-dim); font-size: 11px; font-style: normal; line-height: 1; white-space: nowrap; }
 .day .tick { top: 100%; margin-top: 8px; translate: -50% 0; }
 .day .now, .day .cursor { top: 0; bottom: 0; width: 1px; margin-left: -0.5px; background: var(--text); opacity: 0.5; }
-.day .cursor { background: var(--text-dim); }
-.day .dot { width: 10px; height: 10px; margin: -5px; border-radius: 50%; background: var(--text); box-shadow: 0 0 0 2px #050505; }
-.day .dot.hover { background: var(--accent); }
+.day .cursor { background: repeating-linear-gradient(var(--text) 0 3px, transparent 3px 6px); }
+.day .dot { width: 10px; height: 10px; margin: -5px; border-radius: 50%; background: var(--color); box-shadow: 0 0 0 2px #050505; }
+.day .dot.hover { background: #050505; border: 2px solid var(--color); }   /* hollow; the hour showing is filled */
 
 #station ol { margin: 0 -8px; padding: 0; list-style: none; }
 #station li button {

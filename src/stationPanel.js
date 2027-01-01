@@ -47,7 +47,7 @@ export function topStations(totals, n = TOP_STATIONS) {
     .filter((s) => s.riders > 0).sort((x, y) => y.riders - x.riders).slice(0, n);
 }
 
-export function createStationPanel({ stations, riderStep, onSelect }) {
+export function createStationPanel({ stations, riderStep, view, onSelect, onHour }) {
   const panel = document.getElementById('station');
   let shown = null;
 
@@ -62,7 +62,11 @@ export function createStationPanel({ stations, riderStep, onSelect }) {
     return el('section', '', el('h3', '', title), items.length ? el('ol', '', ...items) : el('p', 'none', STRINGS.station.none));
   }
 
-  const stat = (label, n, className = '') => el('div', className, el('dt', '', label), el('dd', '', riders(n)));
+  const stat = (label, n, className = '', color = '') => {
+    const name = el('dt', '', label);
+    name.style.color = color;
+    return el('div', className, name, el('dd', '', riders(n)));
+  };
 
   function render() {
     panel.hidden = !shown;
@@ -82,6 +86,12 @@ export function createStationPanel({ stations, riderStep, onSelect }) {
       return;
     }
     const s = stations[i];
+    // The stations view tells departures and arrivals apart, in its own colours; the connections view has their sum
+    const split = view === 'stations';
+    const colors = split ? ['departures', 'arrivals'].map((id) => CONFIG.stations.classes.find((c) => c.id === id).color) : [];
+    const series = split
+      ? colors.map((color, k) => ({ color, values: day.map((t) => t[i * 2 + k]) }))
+      : [{ color: 'var(--accent)', values: day.map((t) => t[i * 2] + t[i * 2 + 1]) }];
     const { destinations, origins } = topConnections(pairs, riderStep, i);
     const close = el('button', 'close', '×');
     close.type = 'button';
@@ -91,9 +101,9 @@ export function createStationPanel({ stations, riderStep, onSelect }) {
       el('header', '', el('h2', '', ...stationLabel(s)), close),
       el('dl', '',
         stat(T.riders, totals[i * 2] + totals[i * 2 + 1], 'total'),
-        stat(STRINGS.legend.departures, totals[i * 2]),
-        stat(STRINGS.legend.arrivals, totals[i * 2 + 1])),
-      dayChart(day.map((t) => t[i * 2] + t[i * 2 + 1]), hour, riders),
+        stat(STRINGS.legend.departures, totals[i * 2], '', colors[0]),
+        stat(STRINGS.legend.arrivals, totals[i * 2 + 1], '', colors[1])),
+      dayChart(series, hour, riders, onHour),
       list(T.destinations, destinations),
       list(T.origins, origins),
     );
@@ -106,6 +116,7 @@ export function createStationPanel({ stations, riderStep, onSelect }) {
       shown = data;
       render();
     },
+    setView(v) { view = v; render(); },
     refresh: render,
   };
 }

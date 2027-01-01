@@ -92,7 +92,7 @@ async function init() {
     picker.setSelected(i);
     showConnections().catch(console.error);
   }
-  const panel = createStationPanel({ stations, riderStep, onSelect: select });
+  const panel = createStationPanel({ stations, riderStep, view: state.view, onSelect: select, onHour: (h) => controls.setHour(h) });
   const picker = createStationPicker(canvas, {
     stations, camera, onSelect: select, label: stationLabel,
     markerSize: (i) => (state.view === 'connections' ? stops.size : circles.size(i)),
@@ -124,7 +124,7 @@ async function init() {
     hourClock = 0;
   }
   let columnClock = 1;
-  function setView(view) { state.view = view; }
+  function setView(view) { state.view = view; panel.setView(view); }
   function setBorough(id, on) { if (on) state.off.delete(id); else state.off.add(id); }
 
   const ease = (k) => k * k * (3 - 2 * k);
