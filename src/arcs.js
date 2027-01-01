@@ -93,7 +93,7 @@ export function createArcs(pairs, stationTexture, riderStep) {
     sample(budget, n) {
       look.uSample.value = n;
       const count = light.length - 1;
-      let lo = 1e-6, hi = 1;
+      let lo = 1e-6, hi = Math.max(1, light[count] / budget);   // above 1 when most arcs are at full brightness
       if (count > budget) {
         // The floor at which (arcs brighter than it) + (the rest's light / floor) fits the budget
         for (let i = 0; i < 20; i++) {
