@@ -6,15 +6,18 @@ import { CONFIG } from './config.js';
 import { STRINGS } from './strings.js';
 import { registerEffects } from './effects.js';
 import { EFFECTS } from './symbol-effects.js';
-import { loadData } from './data.js';
+import { loadData, pairsOf } from './data.js';
 import { SHARED } from './symbolDraw.js';
 import { createBasemap } from './basemap.js';
 import { createArcs } from './arcs.js';
-import { createFireflies, refreshFireflyLook, updateFireflies, fireflyLook } from './fireflies.js';
+import { createFireflies, refreshFireflyLook, updateFireflies, fireflyLook, showClass } from './fireflies.js';
 import { createColumns } from './columns.js';
 import { createStaticPass } from './staticPass.js';
 import { createCameraRig } from './camera.js';
-import { createControls } from './controls.js';
+import { createControls, hourText } from './controls.js';
+import { createStops } from './stops.js';
+import { createStationPicker } from './stationPicker.js';
+import { createStationPanel, stationLabel } from './stationPanel.js';
 
 registerEffects(EFFECTS);
 const loading = document.getElementById('loading');
@@ -22,8 +25,8 @@ const FOV = 40;
 const DAY = 0;                       // index in meta.days; one day for now
 
 async function init() {
-  const state = { hour: CONFIG.startHour, view: CONFIG.startView };
-  const controls = createControls({ ...state, onHour: setHour, onView: setView });
+  const state = { hour: CONFIG.startHour, view: CONFIG.startView, selected: -1 };
+  const controls = createControls({ hour: state.hour, view: state.view, onHour: setHour, onView: setView });
   controls.refresh();
   const data = await loadData();
   const { stations, riderStep, maxStationRiders } = data.meta;
@@ -43,12 +46,14 @@ async function init() {
   still.scene.add(basemap.water, basemap.land, basemap.coast);
   const columns = createColumns(stations, maxStationRiders);
   still.scene.add(columns.group);
+  const stops = createStops(stations);
+  still.scene.add(stops.points);
   const arcsGroup = new THREE.Group(), dotsGroup = new THREE.Group();   // the hours showing: at most two, while they change over
   still.scene.add(arcsGroup);
   live.add(dotsGroup);
 
   const stationData = new Float32Array(stations.length * 4);
-  stations.forEach((s, i) => stationData.set([s.x, s.z], i * 4));
+  stations.forEach((s, i) => stationData.set([s.x, s.z, Math.max(0, CONFIG.fireflies.classes.findIndex((c) => c.id === s.borough))], i * 4));
   const stationTexture = new THREE.DataTexture(stationData, stations.length, 1, THREE.RGBAFormat, THREE.FloatType);
   stationTexture.needsUpdate = true;
 
@@ -63,9 +68,31 @@ async function init() {
     state.hour = hour;
     columns.setValues(data.totals(DAY, hour));
     columnClock = 0;
-    const pairs = await data.pairs(DAY, hour);
-    if (state.hour !== hour) return;              // stepped on while loading
-    const arcs = createArcs(pairs, stationTexture, riderStep);
+    await showConnections();
+    data.preload(DAY, hour + 1);
+    data.preload(DAY, hour - 1);
+  }
+  /** Select a station, or -1 for none: only its connections show */
+  function select(i) {
+    if (i === state.selected) return;
+    state.selected = i;
+    picker.setSelected(i);
+    showConnections().catch(console.error);
+  }
+  const panel = createStationPanel({ stations, riderStep, onSelect: select });
+  const picker = createStationPicker(canvas, {
+    stations, camera, onSelect: select, label: stationLabel,
+    hitOther: (x, y) => (state.view === 'stations' ? columns.pick(x, y, camera, canvas.clientWidth, canvas.clientHeight)?.station ?? -1 : -1),
+  });
+
+  /** Fade to the arcs and fireflies of the hour and station chosen */
+  async function showConnections() {
+    const { hour, selected } = state;
+    const all = await data.pairs(DAY, hour);
+    if (state.hour !== hour || state.selected !== selected) return;   // moved on while loading
+    panel.show(selected < 0 ? null : { i: selected, hourText: hourText(hour), totals: data.totals(DAY, hour), pairs: all });
+    const pairs = selected < 0 ? all : pairsOf(all, selected);
+    const arcs = createArcs(pairs, stationTexture, riderStep, selected >= 0);
     const dots = createFireflies(pairs, stationTexture, riderStep);
     arcs.refresh();
     dots.refresh();
@@ -77,8 +104,6 @@ async function init() {
     for (const h of hours) { h.from = h.level; h.to = 0; }
     hours.push({ arcs, dots, from: 0, to: 1, level: 0 });
     hourClock = 0;
-    data.preload(DAY, hour + 1);
-    data.preload(DAY, hour - 1);
   }
   let columnClock = 1;
   function setView(view) { state.view = view; }
@@ -106,13 +131,15 @@ async function init() {
     const k = ease(viewMix);
     for (const h of hours) h.arcs.fade.value = h.dots.fade.value = h.level * (1 - k);
     columns.grow.value = k;
+    stops.fade.value = 1 - k;
+    stops.points.visible = shown.stops && k < 1;
     arcsGroup.visible = shown.arcs && k < 1;
     dotsGroup.visible = shown.fireflies && k < 1;
     columns.group.visible = shown.stations && k > 0;
   }
 
   // ---------- Settings (also run by the dev editor after each change) ----------
-  const shown = { arcs: true, fireflies: true, stations: true };   // the editor's eye buttons
+  const shown = { stops: true, arcs: true, fireflies: true, stations: true };   // the editor's eye buttons
   function refresh() {
     renderer.setClearColor(CONFIG.water.color);
     SHARED.uFog.value = CONFIG.fogAmount;
@@ -123,7 +150,9 @@ async function init() {
     refreshFireflyLook();
     for (const h of hours) { h.arcs.refresh(); h.dots.refresh(); }
     controls.refresh();
+    panel.refresh();
     resize();
+    stops.refresh(renderer.getPixelRatio());
     dirty = true;
   }
   function resize() {
@@ -166,6 +195,7 @@ async function init() {
     SHARED.uZoomDistance.value = rig.distance;
     SHARED.uMpp.value = (2 * rig.distance * Math.tan(THREE.MathUtils.degToRad(FOV / 2))) / SHARED.uViewport.value.y;
     updateFireflies(dt, rig.tiltAmount);
+    picker.update();
     const smoothing = !dirty && still.samples < 1 + CONFIG.smoothFrames;
     if (!dirty && !smoothing && !dotsGroup.visible) return;     // nothing has changed
     renderer.info.reset();
@@ -193,11 +223,12 @@ async function init() {
 
   // ---------- Dev editor (dev server only; not in builds) ----------
   if (import.meta.env.DEV) {
-    window.__viz = { CONFIG, renderer, rig, camera, state, stats, frame, still, live, refresh, data, get hours() { return hours; } };
+    window.__viz = { select, CONFIG, renderer, rig, camera, state, stats, frame, still, live, refresh, data, get hours() { return hours; } };
     const { registerEditor } = await import('./devEditor.js');
     registerEditor({
       refresh, rig, camera, canvas, columns, state, stats, renderer, shown,
       redraw: () => { dirty = true; },
+      showClass,
       groups: basemap,
       counts: () => ({ arcs: hours.at(-1)?.arcs.drawn ?? 0, fireflies: hours.at(-1)?.dots.count ?? 0 }),
     });

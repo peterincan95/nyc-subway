@@ -8,6 +8,7 @@ Every day of the week found in the CSV(s) becomes a day, so a week only needs mo
 Run: python -u scripts/prep_ridership.py
 """
 import json
+import re
 import shutil
 
 import numpy as np
@@ -19,6 +20,7 @@ DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sun
 COLS = {
     "Day of Week": "day", "Hour of Day": "hour",
     "Origin Station Complex ID": "o", "Destination Station Complex ID": "d",
+    "Origin Station Complex Name": "o_name", "Destination Station Complex Name": "d_name",
     "Estimated Average Ridership": "riders",
 }
 
@@ -38,13 +40,15 @@ st["complex_id"] = st.complex_id.astype(int)
 used = np.union1d(df.o.unique(), df.d.unique())
 missing = set(used) - set(st.complex_id)
 assert not missing, f"complexes with ridership but no station: {missing}"
+# The ridership file names each complex with its routes: "Fulton St (2,3,4,5,A,C,J,Z)"
+names = {**dict(zip(df.d, df.d_name)), **dict(zip(df.o, df.o_name))}
 stations = []
 for cid in used:
     g = st[st.complex_id == cid]
     x, z = to_world(g.lon.mean(), g.lat.mean())
-    routes = list(dict.fromkeys(" ".join(g.daytime_routes).split()))
-    stations.append({"id": int(cid), "name": " / ".join(dict.fromkeys(g.stop_name)), "borough": g.borough.iloc[0],
-                     "routes": routes, "x": round(x, 1), "z": round(z, 1)})
+    name, routes = re.fullmatch(r"(.+?) \(([^()]*)\)", names[cid]).groups()
+    stations.append({"id": int(cid), "name": name, "borough": g.borough.iloc[0],
+                     "routes": routes.split(","), "x": round(x, 1), "z": round(z, 1)})
 n = len(stations)
 index = pd.Series(np.arange(n), index=used)
 df["a"], df["b"] = df.o.map(index).to_numpy(), df.d.map(index).to_numpy()

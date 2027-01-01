@@ -9,7 +9,12 @@
   <body>
     <canvas id="scene"></canvas>
     <div id="loading" role="status"><span data-copy="loading"></span></div>
-    <div id="legend" class="panel" hidden>
+    <div id="ring-hover" class="ring" aria-hidden="true" hidden></div>
+    <div id="ring-select" class="ring" aria-hidden="true" hidden></div>
+    <div id="station-tip" aria-hidden="true" hidden></div>
+    <aside id="station" hidden></aside>
+    <div id="legend-boroughs" class="panel legend"></div>
+    <div id="legend" class="panel legend" hidden>
       <span class="key"><i id="swatch-departures"></i><span data-copy="legend.departures"></span></span>
       <span class="key"><i id="swatch-arrivals"></i><span data-copy="legend.arrivals"></span></span>
     </div>

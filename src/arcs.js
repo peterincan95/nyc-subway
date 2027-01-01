@@ -2,13 +2,15 @@
 // The hour's file goes to the GPU as it is (4 x Uint16 per pair, busiest first), so changing
 // hour is one small upload and hiding quiet arcs only lowers the instance count.
 //
+// Colour: each direction's is its destination's borough, mixed by the riders going each way.
+//
 // Blending 60,000 long overlapping lines is the most expensive thing on the map, so no frame
 // draws them all. Each draws a random part of them, within a budget: an arc fainter than a
 // floor is drawn only some of the time, as bright as the floor, so on average it gives the same
 // light. Each frame takes the next part, and staticPass.js averages them once the view is still.
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
-import { SHARED, RIBBON_VERTEX, RIBBON_FRAGMENT, strokesOf, strokeUniforms, syncMeshes } from './symbolDraw.js';
+import { SHARED, CLASS_COLOR, RIBBON_VERTEX, RIBBON_FRAGMENT, strokesOf, strokeUniforms, syncMeshes } from './symbolDraw.js';
 import { ARC_GLSL } from './arcShape.js';
 import { countPairs } from './data.js';
 
@@ -21,7 +23,7 @@ const ribbon = (() => {
   return { position: new THREE.BufferAttribute(new Float32Array(pos), 2), index: new THREE.BufferAttribute(new Uint16Array(idx), 1) };
 })();
 
-export function createArcs(pairs, stationTexture, riderStep) {
+export function createArcs(pairs, stationTexture, riderStep, selected = false) {
   const group = Object.assign(new THREE.Group(), { userData: { order: 10 } });
   const geometry = new THREE.InstancedBufferGeometry();
   geometry.setAttribute('position', ribbon.position);
@@ -36,7 +38,7 @@ export function createArcs(pairs, stationTexture, riderStep) {
     depthWrite: false,
     side: THREE.DoubleSide,
     blending: CONFIG.arcs.blend === 'additive' ? THREE.AdditiveBlending : THREE.NormalBlending,
-    uniforms: { ...SHARED, ...strokeUniforms(stroke), ...look, uFade: fade, uStations: { value: stationTexture }, uRiderStep: { value: riderStep } },
+    uniforms: { ...SHARED, ...strokeUniforms(stroke), ...look, uFade: fade, uByClass: { value: stroke.color === CLASS_COLOR },  uStations: { value: stationTexture }, uRiderStep: { value: riderStep } },
     vertexShader: /* glsl */ `
       attribute vec4 pair;       // station a, station b, riders a to b, riders b to a
       uniform float uRiderStep;
@@ -44,11 +46,17 @@ export function createArcs(pairs, stationTexture, riderStep) {
       uniform float uCurve;
       uniform float uFloor;
       uniform float uSample;
+      uniform vec3 uColor;
+      uniform bool uByClass;
+      uniform vec3 uClassColor[8];
       varying float vRiders;
+      varying vec3 vColor;
       ${RIBBON_VERTEX}
       ${ARC_GLSL}
       void main() {
         vec2 a = stationAt(pair.x), b = stationAt(pair.y);
+        vec3 toA = uClassColor[int(stationClass(pair.x) + 0.5)], toB = uClassColor[int(stationClass(pair.y) + 0.5)];
+        vColor = uByClass ? mix(toB, toA, pair.w / max(pair.z + pair.w, 1.0)) : uColor;
         float t = position.x, t0 = max(t - 0.02, 0.0), t1 = min(t + 0.02, 1.0);
         mat4 m = projectionMatrix * viewMatrix;
         vRiders = pow(min((pair.z + pair.w) * uRiderStep / uFullRiders, 1.0), uCurve);
@@ -64,8 +72,9 @@ export function createArcs(pairs, stationTexture, riderStep) {
     fragmentShader: /* glsl */ `
       uniform float uFade;
       varying float vRiders;
+      varying vec3 vColor;
       ${RIBBON_FRAGMENT}
-      void main() { gl_FragColor = vec4(uColor, strokeAlpha() * vRiders * uFade); }`,
+      void main() { gl_FragColor = vec4(vColor, strokeAlpha() * vRiders * uFade); }`,
   }));
 
   return {
@@ -75,13 +84,13 @@ export function createArcs(pairs, stationTexture, riderStep) {
     refresh() {
       look.uFullRiders.value = Math.max(CONFIG.arcs.fullRiders, 0.01);
       look.uCurve.value = CONFIG.arcs.opacityCurve;
-      const count = countPairs(pairs, riderStep, CONFIG.arcs.minRiders);
+      const count = countPairs(pairs, riderStep, selected ? 0 : CONFIG.arcs.minRiders);
       geometry.instanceCount = count;
       light = new Float64Array(count + 1);
       for (let i = 0; i < count; i++) {
         light[i + 1] = light[i] + Math.min((pairs[i * 4 + 2] + pairs[i * 4 + 3]) * riderStep / look.uFullRiders.value, 1) ** look.uCurve.value;
       }
-      syncMeshes(group, strokesOf(CONFIG.arcs), make);
+      syncMeshes(group, strokesOf({ ...CONFIG.arcs, color: CLASS_COLOR, ...(selected && { opacity: CONFIG.arcs.selectedOpacity }) }), make);
     },
     /** Choose the arcs for one draw: about budget of them, a different part for each sample */
     sample(budget, n) {

@@ -13,6 +13,8 @@ See README.md for running, data prep and how drawing works.
 
 - Both directions between two stations share one arc.
 - Fireflies show how busy a connection is. Arcs are deliberately all equally bright (`arcs.fullRiders: 1`), so don't scale them by riders.
-- Connections under `arcs.minRiders` (1) are hidden completely, arcs and fireflies, so the fireflies undercount ridership: by 4% at 5 PM, 48% at 2 AM. One fixed cutoff, not scaled by hour.
+- Arcs under `arcs.minRiders` (3) are hidden, but their fireflies still show, so the fireflies add up to the real ridership. With a station selected there is no cutoff: all its arcs show.
+- Colour is by borough of destination. Arcs mix both directions' colours, weighted by riders. The colours live in `fireflies.classes`; arcs, legend and panel read them from there.
+- A station's "riders" are its departures plus arrivals in the hour. Panel figures count everyone, including connections whose arc is hidden.
 - One firefly is 10 riders to start with; it will probably end up near 1.
-- Planned for later: selecting a station to isolate its connections, colour by borough or other values, a full week, a more complex basemap.
+- Planned for later: colour by other values, a full week, a more complex basemap.

@@ -7,6 +7,7 @@ export const ARC_GLSL = /* glsl */ `
   uniform sampler2D uStations;
   uniform float uArcHeight;
   vec2 stationAt(float i) { return texelFetch(uStations, ivec2(int(i + 0.5), 0), 0).xy; }
+  float stationClass(float i) { return texelFetch(uStations, ivec2(int(i + 0.5), 0), 0).z; }   // its borough
   vec3 arcPoint(vec2 a, vec2 b, float t) {
     vec2 p = mix(a, b, t);
     return vec3(p.x, uArcHeight * distance(a, b) * 4.0 * t * (1.0 - t), p.y);

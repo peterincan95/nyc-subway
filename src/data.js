@@ -21,6 +21,15 @@ export function countPairs(pairs, riderStep, minRiders) {
   return lo;
 }
 
+/** Only the pairs with station i at one end, still busiest first */
+export function pairsOf(pairs, i) {
+  const out = [];
+  for (let k = 0; k < pairs.length; k += 4) {
+    if (pairs[k] === i || pairs[k + 1] === i) out.push(pairs[k], pairs[k + 1], pairs[k + 2], pairs[k + 3]);
+  }
+  return new Uint16Array(out);
+}
+
 export async function loadData() {
   const [meta, totals, land, coast] = await Promise.all([
     get('stations.json').then((r) => r.json()),

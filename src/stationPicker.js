@@ -1,0 +1,74 @@
+// Hovering a station names it, clicking selects it, clicking empty map (or Esc) clears it.
+// Rings and the name are HTML over the map, placed each frame.
+import * as THREE from 'three';
+
+const REACH = 14;          // px from a station that still counts as on it
+const REACH_TOUCH = 24;
+const CLICK_MOVE = 5;      // px a press may move and still be a click
+
+/** hitOther(x, y): a station under the pointer by other means (its columns), or -1 */
+export function createStationPicker(canvas, { stations, camera, hitOther, onSelect, label }) {
+  const $ = (id) => document.getElementById(id);
+  const hoverRing = $('ring-hover'), selectRing = $('ring-select'), tip = $('station-tip');
+  const p = new THREE.Vector3();
+  let hovered = -1, selected = -1, pointer = null, press = null;
+
+  const project = (i) => {
+    p.set(stations[i].x, 0, stations[i].z).project(camera);
+    return p.z > 1 ? null : { x: (p.x * 0.5 + 0.5) * canvas.clientWidth, y: (0.5 - p.y * 0.5) * canvas.clientHeight };
+  };
+  function stationAt(x, y, reach) {
+    let best = -1, near = reach;
+    for (let i = 0; i < stations.length; i++) {
+      const at = project(i);
+      if (!at) continue;
+      const d = Math.hypot(at.x - x, at.y - y);
+      if (d < near) { near = d; best = i; }
+    }
+    return best >= 0 ? best : hitOther(x, y);
+  }
+  const editing = () => document.body.dataset.devEditorMode;
+  const at = (e) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+
+  canvas.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'touch') pointer = at(e);
+    if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > CLICK_MOVE) press.moved = true;
+  });
+  canvas.addEventListener('pointerleave', () => { pointer = null; });
+  // Capture: OrbitControls handles the same presses
+  canvas.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch') pointer = at(e);
+    press = e.isPrimary && e.button === 0 ? { x: e.clientX, y: e.clientY, moved: false } : null;
+  }, { capture: true });
+  canvas.addEventListener('pointercancel', () => { press = null; });
+  canvas.addEventListener('pointerup', (e) => {
+    const click = press && !press.moved && e.isPrimary;
+    press = null;
+    if (!click || editing()) return;
+    const { x, y } = at(e);
+    onSelect(stationAt(x, y, e.pointerType === 'touch' ? REACH_TOUCH : REACH));
+  });
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && selected >= 0 && !editing()) onSelect(-1); });
+
+  const place = (el, pos) => {
+    el.hidden = !pos;
+    if (pos) el.style.transform = `translate(${pos.x.toFixed(1)}px, ${pos.y.toFixed(1)}px)`;
+  };
+
+  return {
+    setSelected(i) { selected = i; },
+    update() {
+      const on = pointer && !press?.moved && !editing() ? stationAt(pointer.x, pointer.y, REACH) : -1;
+      if (on !== hovered) {
+        hovered = on;
+        canvas.style.cursor = on >= 0 ? 'pointer' : '';
+        if (on >= 0) tip.replaceChildren(...label(stations[on]));
+      }
+      const pos = hovered >= 0 ? project(hovered) : null;
+      place(hoverRing, pos);
+      place(tip, pos);
+      if (pos) tip.classList.toggle('left', pos.x + tip.offsetWidth + 24 > canvas.clientWidth);
+      place(selectRing, selected >= 0 ? project(selected) : null);
+    },
+  };
+}

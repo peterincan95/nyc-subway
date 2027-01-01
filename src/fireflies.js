@@ -6,7 +6,7 @@ import { SHARED, EVERYWHERE } from './symbolDraw.js';
 import { ARC_GLSL, STEPS, arcLengthTable } from './arcShape.js';
 import { drawMarkers, markerExtent } from './symbol.js';
 import { ICONS } from './icons.js';
-import { countPairs } from './data.js';
+import { effective } from './resolve.js';
 
 // Repeatable random number, 0–1, for a pair and a counter: a pair keeps its dots between redraws
 function rand(a, b, k) {
@@ -16,10 +16,10 @@ function rand(a, b, k) {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
-/** Fireflies for the hour's pairs with at least minRiders. Part dots are rounded at random, so the total stays right. */
-export function makeDots(pairs, riderStep, ridersPerDot, minRiders) {
+/** Fireflies for the hour's pairs, also those whose arc is hidden. Part dots are rounded at random, so the total stays right. */
+export function makeDots(pairs, riderStep, ridersPerDot) {
   const k = riderStep / Math.max(ridersPerDot, 0.1);
-  const n = countPairs(pairs, riderStep, minRiders);
+  const n = pairs.length / 4;
   const counts = new Uint16Array(n * 2);
   let total = 0;
   for (let i = 0; i < n; i++) {
@@ -46,7 +46,7 @@ export function makeDots(pairs, riderStep, ridersPerDot, minRiders) {
   return out;
 }
 
-// What all hours share: the sprite, the clock and the look
+// What all hours share: the sprites (one per borough of destination), the clock and the look
 const sprite = new THREE.CanvasTexture(document.createElement('canvas'));
 sprite.premultiplyAlpha = true;
 sprite.generateMipmaps = true;
@@ -66,32 +66,44 @@ const look = {
 export const fireflyLook = look;
 
 const SPRITE_PX = 128;
+const MAX_CLASSES = 8;
+const hidden = new Set();       // classes switched off in the dev editor
+export const showClass = (cls, on) => { if (on) hidden.delete(cls); else hidden.add(cls); refreshFireflyLook(); };
+sprite.image.width = SPRITE_PX * MAX_CLASSES;
+sprite.image.height = SPRITE_PX;
 let spriteSize = 1;
+/** Draws one sprite per class, side by side */
 export function refreshFireflyLook() {
   const c = CONFIG.fireflies;
-  const canvas = sprite.image;
-  canvas.width = canvas.height = SPRITE_PX;
-  const ctx = canvas.getContext('2d');
-  ctx.translate(SPRITE_PX / 2, SPRITE_PX / 2);
-  if (c.symbol?.layers?.length) {
-    spriteSize = markerExtent(c.symbol, c.size) * 2 + 2;
-    ctx.scale(SPRITE_PX / spriteSize, SPRITE_PX / spriteSize);
-    drawMarkers(ctx, c.symbol, { color: c.color, size: c.size, icons: ICONS });
-  } else {
-    const wide = Math.max(c.glow, 1.2);
-    spriteSize = c.size * wide;
-    const r = SPRITE_PX / 2;
-    const disc = (color, radius, stops) => {
+  const styles = c.classes.slice(0, MAX_CLASSES).map((cls) => ({ cls, color: cls.color, symbol: effective([c, cls], 'symbol') }));
+  const wide = Math.max(c.glow, 1.2);
+  spriteSize = Math.max(...styles.map(({ symbol }) => (symbol?.layers?.length ? markerExtent(symbol, c.size) * 2 + 2 : c.size * wide)));
+  const ctx = sprite.image.getContext('2d');
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, sprite.image.width, SPRITE_PX);
+  const px = SPRITE_PX / spriteSize;
+  styles.forEach(({ cls, color, symbol }, i) => {
+    SHARED.uClassColor.value[i].setFromColor(new THREE.Color(color));
+    if (hidden.has(cls)) return;
+    ctx.setTransform(1, 0, 0, 1, SPRITE_PX * (i + 0.5), SPRITE_PX / 2);
+    if (symbol?.layers?.length) {
+      ctx.scale(px, px);
+      drawMarkers(ctx, symbol, { color, size: c.size, icons: ICONS });
+      return;
+    }
+    const disc = (rgb, radius, stops) => {
       const g = ctx.createRadialGradient(0, 0, 0, 0, 0, radius);
-      const { r: cr, g: cg, b: cb } = new THREE.Color(color).getRGB({}, THREE.SRGBColorSpace);
-      for (const [at, a] of stops) g.addColorStop(at, `rgba(${Math.round(cr * 255)},${Math.round(cg * 255)},${Math.round(cb * 255)},${a})`);
+      for (const [at, a] of stops) g.addColorStop(at, `rgba(${rgb.map((v) => Math.round(v * 255)).join(',')},${a})`);
       ctx.fillStyle = g;
-      ctx.fillRect(-r, -r, 2 * r, 2 * r);
+      ctx.beginPath();
+      ctx.arc(0, 0, radius, 0, 7);
+      ctx.fill();
     };
-    const o = c.glowOpacity;
-    disc(c.color, r, [[0, o], [0.25, o * 0.55], [0.5, o * 0.2], [0.75, o * 0.05], [1, 0]]);
-    disc(c.coreColor, r / wide, [[0, 1], [0.6, 1], [1, 0]]);
-  }
+    const srgb = (hex) => { const { r, g, b } = new THREE.Color(hex).getRGB({}, THREE.SRGBColorSpace); return [r, g, b]; };
+    const own = srgb(color), o = c.glowOpacity;
+    disc(own, (c.size * wide * px) / 2, [[0, o], [0.25, o * 0.55], [0.5, o * 0.2], [0.75, o * 0.05], [1, 0]]);
+    disc(srgb(c.coreColor).map((v, k) => v + (own[k] - v) * c.coreTint), (c.size * px) / 2, [[0, 1], [0.6, 1], [1, 0]]);
+  });
   sprite.needsUpdate = true;
   const arc = arcLengthTable();
   look.uAlong.value = arc.table;
@@ -125,10 +137,12 @@ export function createFireflies(pairs, stationTexture, riderStep) {
       uniform float uAlong[${STEPS + 1}];
       attribute vec4 dot4;
       varying float vLight;
+      varying float vClass;
       ${ARC_GLSL}
       void main() {
         // dot4: from, to, where it starts (0–1), variation (0–1)
         vec2 a = stationAt(dot4.x), b = stationAt(dot4.y);
+        vClass = stationClass(dot4.y);
         float len = max(distance(a, b) * uLength, 1.0);
         float s = fract(dot4.z / 65535.0 + uTime * uSpeed / len);
         float k = s * ${STEPS}.0;
@@ -147,7 +161,11 @@ export function createFireflies(pairs, stationTexture, riderStep) {
       uniform sampler2D uSprite;
       uniform float uOpacity, uFade;
       varying float vLight;
-      void main() { gl_FragColor = texture2D(uSprite, gl_PointCoord) * (uOpacity * uFade * vLight); }`,
+      varying float vClass;
+      void main() {
+        vec2 uv = vec2((floor(vClass + 0.5) + gl_PointCoord.x) / ${MAX_CLASSES}.0, gl_PointCoord.y);
+        gl_FragColor = texture2D(uSprite, uv) * (uOpacity * uFade * vLight);
+      }`,
   });
   const points = new THREE.Points(geometry, material);
   points.frustumCulled = false;
@@ -158,10 +176,9 @@ export function createFireflies(pairs, stationTexture, riderStep) {
     fade,
     count: 0,
     refresh() {
-      const { ridersPerDot } = CONFIG.fireflies, { minRiders } = CONFIG.arcs;
-      if (builtWith === `${ridersPerDot} ${minRiders}`) return;
-      builtWith = `${ridersPerDot} ${minRiders}`;
-      const dots = makeDots(pairs, riderStep, ridersPerDot, minRiders);
+      if (builtWith === CONFIG.fireflies.ridersPerDot) return;
+      builtWith = CONFIG.fireflies.ridersPerDot;
+      const dots = makeDots(pairs, riderStep, builtWith);
       geometry.dispose();
       const attr = new THREE.BufferAttribute(dots, 4);
       geometry.setAttribute('dot4', attr);

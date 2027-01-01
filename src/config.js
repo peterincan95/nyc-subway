@@ -1,22 +1,23 @@
 // Look and behaviour. Distances are metres, screen sizes are CSS px, times are seconds.
 // Each layer's look is in its own object (edited in Symbology); the rest is Global settings.
 export const CONFIG = {
-  // Arcs: one per pair of stations, shared by both directions
+  // Arcs: one per pair of stations, shared by both directions. Coloured by destination borough
+  // (fireflies.classes), the two directions' colours mixed by their riders
   arcs: {
-    color: '#70aeff',
     opacity: 0.01,             // 0–1, of the busiest arcs
+    selectedOpacity: 0.08,     // 0–1, while a station is selected and only its arcs show
     width: 1.25,               // px
     fullRiders: 1,             // riders in the hour at which an arc reaches its full opacity
     opacityCurve: 0.75,        // 1 = opacity in proportion to riders, lower = quiet arcs show more
-    minRiders: 1,              // connections with fewer riders in the hour are hidden, fireflies too
+    minRiders: 3,              // arcs with fewer riders in the hour are hidden (not their fireflies); all show for a selected station
     height: 0.26,              // arc height as a fraction of the distance between the stations
     blend: 'additive',         // additive or normal
   },
 
   // Fireflies: points of light travelling along the arcs
   fireflies: {
-    color: '#009dff',          // glow
     coreColor: '#ffffff',
+    coreTint: 0.55,            // how much of its borough's colour the core takes: 0 none, 1 all
     size: 1.5,                 // px, the bright core
     glow: 4.9,                 // glow width, × the core
     glowOpacity: 0.19,         // 0–1
@@ -26,6 +27,20 @@ export const CONFIG = {
     speed: 450,                // m/s along the arc, the same for every firefly
     ridersPerDot: 10,          // riders each firefly stands for
     endFade: 250,              // m over which they appear and vanish at each end
+    // By borough of destination (ids as in stations.json); arcs and the legend use these too
+    classes: [
+      { id: 'M', color: '#4c8dff' },
+      { id: 'Bk', color: '#ff4f86' },
+      { id: 'Q', color: '#2fd48a' },
+      { id: 'Bx', color: '#ffa530' },
+    ],
+  },
+
+  // Station markers, in the connections view
+  stops: {
+    color: '#c9d6e4',
+    size: 3,                   // px
+    opacity: 0.55,             // 0–1
   },
 
   // Station columns: departures and arrivals in the hour

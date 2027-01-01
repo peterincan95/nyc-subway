@@ -13,7 +13,11 @@ export const SHARED = {
   uFog: { value: 0 },
   uEdgeFade: { value: new THREE.Vector2(1, 2) },
   uArcHeight: { value: 0 },
+  uClassColor: { value: Array.from({ length: 8 }, () => new THREE.Vector3(1, 1, 1)) },   // by borough, linear
 };
+
+// Given to a symbol as its class colour, to find the strokes that should take the borough's
+export const CLASS_COLOR = '#010203';
 
 const hasLayers = (symbol, type) => symbol?.layers?.some((l) => l.type === type);
 const MAX_DASH = 8;

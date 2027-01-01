@@ -119,7 +119,7 @@ export function createColumns(stations, maxRiders) {
     },
     /** A class's mesh, to show and hide it */
     meshOf: (cls) => columns.find((c) => c.cls === cls)?.mesh,
-    /** The class of the column drawn at a point (CSS px), or null */
+    /** The column drawn at a point (CSS px): { cls, station }, or null */
     pick(x, y, camera, width, height) {
       const p = new THREE.Vector3();
       const w = Math.max(CONFIG.stations.width, CONFIG.stations.minWidth * SHARED.uMpp.value);
@@ -135,7 +135,7 @@ export function createColumns(stations, maxRiders) {
           const dx = x1 - x0, dy = y1 - y0;
           const t = Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy || 1)));
           const reach = Math.max(4, (Math.abs(at(cx + w / 2, 0)[0] - x0)) + 2);
-          if (Math.hypot(x0 + dx * t - x, y0 + dy * t - y) <= reach) { best = cls; near = z0; }
+          if (Math.hypot(x0 + dx * t - x, y0 + dy * t - y) <= reach) { best = { cls, station: i }; near = z0; }
         }
       });
       return best;

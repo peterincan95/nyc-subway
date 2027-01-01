@@ -3,7 +3,10 @@
 A 3D map of trips between New York City subway stations, hour by hour (three.js, Vite).
 
 - **Connections**: an arc per pair of stations, with fireflies travelling along it in both directions. Each firefly stands for `CONFIG.fireflies.ridersPerDot` riders.
+  Colour is the borough of destination; an arc mixes its two directions' colours by their riders.
 - **Stations**: two columns per station, departures and arrivals in the hour.
+
+Hovering a station names it. Clicking one shows only its connections and opens a panel with its riders, top destinations and top origins for the hour; clicking empty map or Esc clears it.
 
 Left-drag pans, scrolling zooms (and tilts), right-drag orbits once tilted. The left and right arrow keys step the hour.
 

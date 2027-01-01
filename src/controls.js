@@ -19,6 +19,7 @@ export function createControls({ hour, view, onHour, onView }) {
     next.disabled = hour === 23;
     for (const r of radios) r.checked = r.value === view;
     $('legend').hidden = view !== 'stations';
+    $('legend-boroughs').hidden = view !== 'connections';
   }
   function setHour(h) {
     h = Math.max(0, Math.min(23, h));
@@ -39,8 +40,20 @@ export function createControls({ hour, view, onHour, onView }) {
     if (e.key === 'ArrowRight') setHour(hour + 1);
   });
 
+  // Boroughs of destination, in the connections view
+  function boroughLegend() {
+    const span = (copy, className = '') => Object.assign(document.createElement('span'), { className, textContent: copy.split('.').reduce((o, k) => o[k], STRINGS) });
+    $('legend-boroughs').replaceChildren(span('legend.destination', 'heading'), ...CONFIG.fireflies.classes.map((c) => {
+      const key = span(`boroughs.${c.id}`, 'key'), swatch = document.createElement('i');
+      swatch.style.background = c.color;
+      key.prepend(swatch);
+      return key;
+    }));
+  }
+
   return {
     refresh() {
+      boroughLegend();
       document.title = STRINGS.pageTitle;
       for (const el of document.querySelectorAll('[data-copy]')) {
         el.textContent = el.dataset.copy.split('.').reduce((o, k) => o[k], STRINGS);

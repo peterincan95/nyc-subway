@@ -16,7 +16,22 @@ export const STRINGS = {
     am: '{hour} AM',
     pm: '{hour} PM',
   },
+  boroughs: {
+    M: 'Manhattan',
+    Bk: 'Brooklyn',
+    Q: 'Queens',
+    Bx: 'Bronx',
+  },
+  station: {
+    riders: 'Riders',
+    destinations: 'Top destinations',
+    origins: 'Top origins',
+    none: '–',                  // no trips in the hour
+    underOne: '<1',             // an average of less than one rider
+    close: 'Close',
+  },
   legend: {
+    destination: 'Destination',
     departures: 'Departures',
     arrivals: 'Arrivals',
   },
@@ -26,6 +41,7 @@ export const STRINGS = {
     arcs: 'Arcs',
     fireflies: 'Fireflies',
     stations: 'Station columns',
+    stops: 'Station markers',
     land: 'Land',
     coast: 'Shoreline',
     water: 'Water',
