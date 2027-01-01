@@ -1,7 +1,6 @@
 // All UI text. Read when shown, so the dev editor's edits appear on refresh().
 export const STRINGS = {
-  // Placeholder: lorem ipsum until the title is written
-  pageTitle: 'Lorem ipsum',
+  pageTitle: 'NYC Subway Traffic',
   loading: 'Loading…',
   loadError: 'Lorem ipsum dolor sit amet.',   // placeholder: the data couldn't be loaded
   views: {
@@ -9,12 +8,26 @@ export const STRINGS = {
     connections: 'Connections',
     stations: 'Stations',
   },
+  // The time showing reads "MON at 9AM"
+  days: {                      // by id in stations.json
+    monday: 'MON',
+    tuesday: 'TUE',
+    wednesday: 'WED',
+    thursday: 'THU',
+    friday: 'FRI',
+    saturday: 'SAT',
+    sunday: 'SUN',
+  },
+  at: 'at',
   hour: {
-    label: 'Hour',
-    previous: 'Previous hour',
-    next: 'Next hour',
-    am: '{hour} AM',
-    pm: '{hour} PM',
+    am: '{hour}AM',
+    pm: '{hour}PM',
+  },
+  steps: {
+    nextDay: 'Next day',
+    previousDay: 'Previous day',
+    nextHour: 'Next hour',
+    previousHour: 'Previous hour',
   },
   boroughs: {
     M: 'Manhattan',

@@ -4,11 +4,11 @@
   --panel-border: rgba(255, 255, 255, 0.7);
   --text: #ffffff;
   --text-dim: #a1a1a1;
-  --accent: #6fa8ff;
+  --accent: #cfcfcf;
   --track: rgba(255, 255, 255, 0.18);
   --hover: rgba(255, 255, 255, 0.08);
   --gutter: 16px;
-  --panels-bottom: 51px;   /* from the page's bottom to the timeline's and the station panel's */
+  --panels-bottom: 32px;   /* from the page's bottom to the legend's and the station panel's; the credit is under them */
 }
 
 * { box-sizing: border-box; }
@@ -19,7 +19,7 @@ html, body {
   overflow: hidden;
   background: var(--bg);
   color: var(--text);
-  font: 14px/1.4 Helvetica, system-ui, sans-serif;
+  font: 14px/1.4 Helvetica, Arial, sans-serif;
 }
 
 #scene {
@@ -43,25 +43,54 @@ html, body {
 [hidden] { display: none !important; }
 
 .panel {
-  position: fixed;
-  left: 50%;
-  transform: translateX(-50%);
   background: var(--panel);
   border: 2px solid var(--panel-border);
-  border-radius: 10px;
+  border-radius: 0px;
 }
 
-/* ---------- View toggle and hours ---------- */
-#controls {
+/* ---------- Top left: title, day and hour ---------- */
+#heading {
+  position: fixed;
+  top: var(--gutter);
+  left: var(--gutter);
+  padding: 8px;
+  text-shadow: 0 0 2px var(--bg), 0 1px 8px var(--bg);
+  pointer-events: none;        /* the map can be dragged through it */
+}
+#heading h1 { margin: 0; font-size: 24px; font-weight: 700; line-height: 1.2; }
+#time { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-size: 22px; letter-spacing: 0.04em; }
+#time > span { color: var(--text-dim); }
+.stepper { display: flex; flex-direction: column; align-items: stretch; text-align: center; }
+.stepper output { font-weight: 700; line-height: 1.1; }
+#hour { min-width: 66px; }     /* the widest hour, so the arrows stay put */
+.stepper button {
+  display: grid;
+  place-items: center;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.stepper svg { width: 14px; height: 8px; fill: currentColor; filter: drop-shadow(0 0 2px var(--bg)); }
+.stepper button:hover:not(:disabled) { background: var(--hover); }
+.stepper button:disabled { opacity: 0.3; cursor: default; }
+
+/* ---------- Bottom left: view toggle and legend ---------- */
+#corner {
+  position: fixed;
+  left: var(--gutter);
   bottom: var(--panels-bottom);
   display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 8px;
-  max-width: calc(100% - 2 * var(--gutter));
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  pointer-events: none;
 }
-
-#views { display: flex; gap: 2px; }
+#corner > * { pointer-events: auto; }
+#views { display: flex; gap: 2px; padding: 4px; }
 #views label { cursor: pointer; }
 #views input { position: absolute; opacity: 0; pointer-events: none; }
 #views span {
@@ -72,57 +101,13 @@ html, body {
 #views label:hover span { background: var(--hover); }
 #views input:checked + span { background: var(--track); color: var(--text); }
 
-#hours { display: flex; align-items: center; gap: 4px; min-width: 0; }
-#hours button {
-  flex: none;
-  width: 34px;
-  height: 34px;
-  padding: 9px;
-  border: 0;
-  border-radius: 6px;
-  background: none;
-  color: var(--text);
-  cursor: pointer;
-}
-#hours button:hover:not(:disabled) { background: var(--hover); }
-#hours button:disabled { opacity: 0.3; cursor: default; }
-#hours svg { display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-
-#hour-text {
-  flex: none;
-  width: 56px;
-  text-align: center;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-
-#hour {
-  appearance: none;
-  flex: 1 1 260px;
-  width: 260px;
-  min-width: 60px;
-  height: 34px;
-  margin: 0 8px;
-  background: none;
-  cursor: pointer;
-}
-#hour::-webkit-slider-runnable-track {
-  height: 4px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, var(--accent) calc(var(--at, 0) * 100%), var(--track) 0);
-}
-#hour::-moz-range-track { height: 4px; border-radius: 2px; background: var(--track); }
-#hour::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--accent); }
-#hour::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; margin-top: -6px; border-radius: 50%; background: var(--text); }
-#hour::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: var(--text); }
-
-button:focus-visible, #hour:focus-visible, #views input:focus-visible + span {
+button:focus-visible, #views input:focus-visible + span {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 
 /* ---------- Legend and credit ---------- */
-.legend { bottom: calc(var(--gutter) + 100px); display: flex; gap: 16px; padding: 7px 14px; white-space: nowrap; }
+.legend { display: flex; gap: 16px; padding: 7px 14px; white-space: nowrap; }
 .legend .heading { color: var(--text-dim); }
 .key { display: flex; align-items: center; gap: 7px; }
 button.key {
@@ -139,7 +124,7 @@ button.key:hover { background: var(--hover); }
 button.key i { background: var(--color); box-shadow: inset 0 0 0 1.5px var(--color); }
 button.key[aria-pressed='false'] { color: var(--text-dim); }
 button.key[aria-pressed='false'] i { background: none; }
-.key i { width: 11px; height: 11px; border-radius: 2px; }
+.key i { width: 11px; height: 11px; border-radius: 0px; }
 
 #credit {
   position: fixed;
@@ -202,7 +187,7 @@ button.key[aria-pressed='false'] i { background: none; }
   padding: 16px;
   background: var(--panel);
   border: 2px solid var(--panel-border);
-  border-radius: 10px;
+  border-radius: 0px;
 }
 /* A slim thumb with no track, kept clear of the border and its round corners */
 #station::-webkit-scrollbar { width: 12px; }
@@ -225,6 +210,7 @@ button.key[aria-pressed='false'] i { background: none; }
   border-radius: 6px;
   background: none;
   color: var(--text-dim);
+  font-family: inherit;
   font-size: 22px;
   line-height: 1;
   cursor: pointer;
@@ -273,19 +259,14 @@ button.key[aria-pressed='false'] i { background: none; }
 #station li .count { font-variant-numeric: tabular-nums; }
 #station .none { margin: 0; color: var(--text-dim); }
 
-/* Too narrow for the centred panels to clear the station panel: to the left, beside it */
-@media (max-width: 1300px) and (min-width: 800.02px) {
-  .panel { left: var(--gutter); transform: none; }
-  #controls { max-width: calc(100% - 300px - 3 * var(--gutter)); }
-}
-
-/* Too narrow for both side by side: stacked */
+/* Too narrow for the station panel beside the rest: under the title */
 @media (max-width: 800px) {
-  #station { left: var(--gutter); width: auto; max-height: 42vh; }
-  #station.overview { max-height: 24vh; }
+  #heading { right: var(--gutter); display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0; }
+  #heading h1 { font-size: 18px; }
+  #time { gap: 6px; margin: 0; font-size: 18px; }
+  #hour { min-width: 54px; }
+  #station { top: calc(var(--gutter) + 80px); left: var(--gutter); width: auto; max-height: 38%; }
+  #station.overview { max-height: 24%; }
   .legend { gap: 10px; padding: 7px 10px; font-size: 12px; }
   .legend .heading { display: none; }
-  #controls { flex-direction: column; align-items: stretch; gap: 4px; width: calc(100% - 2 * var(--gutter)); }
-  #views label { flex: 1; text-align: center; }
-  .legend { bottom: calc(var(--gutter) + 139px); }
 }

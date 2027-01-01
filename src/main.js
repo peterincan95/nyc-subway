@@ -1,6 +1,4 @@
 import * as THREE from 'three';
-import '@fontsource/roboto/400.css';
-import '@fontsource/roboto/500.css';
 import './style.css';
 import { CONFIG } from './config.js';
 import { STRINGS } from './strings.js';
@@ -27,13 +25,13 @@ import { createStationPanel, stationLabel } from './stationPanel.js';
 registerEffects(EFFECTS);
 const loading = document.getElementById('loading');
 const FOV = 40;
-const DAY = 0;                       // index in meta.days; one day for now
 
 async function init() {
-  const state = { hour: CONFIG.startHour, view: CONFIG.startView, selected: -1, off: new Set() };   // off: boroughs switched off in the legend
-  const controls = createControls({ hour: state.hour, view: state.view, onHour: setHour, onView: setView, onBorough: setBorough });
+  const state = { day: 0, hour: CONFIG.startHour, view: CONFIG.startView, selected: -1, off: new Set() };   // day: index in meta.days; off: boroughs switched off in the legend
+  const controls = createControls({ day: state.day, hour: state.hour, view: state.view, onTime: setTime, onView: setView, onBorough: setBorough });
   controls.refresh();
   const data = await loadData();
+  controls.setDays(data.meta.days.map((d) => d.id));
   const { stations, riderStep, maxStationRiders } = data.meta;
 
   // ---------- Renderer ----------
@@ -72,13 +70,14 @@ async function init() {
   let viewMix = state.view === 'stations' ? 1 : 0;   // 0 connections, 1 stations
   const drop = (h) => { h.arcs.dispose(); h.dots.dispose(); };
 
-  async function setHour(hour) {
+  async function setTime(day, hour) {
+    state.day = day;
     state.hour = hour;
-    columns.setValues(data.totals(DAY, hour));
+    columns.setValues(data.totals(day, hour));
     columnClock = 0;
     await showConnections();
-    data.preload(DAY, hour + 1);
-    data.preload(DAY, hour - 1);
+    data.preload(day, hour + 1);
+    data.preload(day, hour - 1);
   }
   /** Select a station, or -1 for none: only its connections show */
   function select(i) {
@@ -95,10 +94,10 @@ async function init() {
 
   /** Fade to the arcs and fireflies of the hour and station chosen */
   async function showConnections() {
-    const { hour, selected } = state;
-    const all = await data.pairs(DAY, hour);
-    if (state.hour !== hour || state.selected !== selected) return;   // moved on while loading
-    panel.show({ i: selected, hour, day: data.day(DAY), pairs: all });
+    const { day, hour, selected } = state;
+    const all = await data.pairs(day, hour);
+    if (state.day !== day || state.hour !== hour || state.selected !== selected) return;   // moved on while loading
+    panel.show({ i: selected, hour, day: data.day(day), pairs: all });
     const pairs = selected < 0 ? all : pairsOf(all, selected);
     const arcs = createArcs(pairs, stationTexture, riderStep, selected >= 0);
     const dots = createFireflies(pairs, stationTexture, riderStep);
@@ -245,7 +244,7 @@ async function init() {
   refresh();
   loadGroundMaps(() => { dirty = true; }).catch(console.error);
   new ResizeObserver(resize).observe(canvas);
-  await setHour(state.hour);
+  await setTime(state.day, state.hour);
   hourClock = columnClock = 1 - 1e-6;             // the first hour shows at once
   renderer.setAnimationLoop(frame);
   loading.hidden = true;

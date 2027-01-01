@@ -5,7 +5,7 @@ export const CONFIG = {
   // (fireflies.classes), the two directions' colours mixed by their riders
   arcs: {
     opacity: 0.01,             // 0–1, of the busiest arcs
-    selectedOpacity: 0.08,     // 0–1, while a station is selected and only its arcs show
+    selectedOpacity: 0.05,     // 0–1, while a station is selected and only its arcs show
     width: 1.25,               // px
     fullRiders: 1,             // riders in the hour at which an arc reaches its full opacity
     opacityCurve: 0.75,        // 1 = opacity in proportion to riders, lower = quiet arcs show more
@@ -21,7 +21,7 @@ export const CONFIG = {
     size: 1.5,                 // px, the bright core
     glow: 4.9,                 // glow width, × the core
     glowOpacity: 0.19,         // 0–1
-    opacity: 0.66,             // 0–1
+    opacity: 0.75,             // 0–1
     overviewScale: 0.45,       // size when zoomed right out, × size
     perspective: 0.7,          // 0 = same size at every depth, 1 = true perspective
     speed: 450,                // m/s along the arc, the same for every firefly

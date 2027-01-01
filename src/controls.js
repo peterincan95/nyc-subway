@@ -1,4 +1,4 @@
-// The view toggle, hour stepper and legend
+// The day and hour steppers, view toggle and legend
 import { CONFIG } from './config.js';
 import { STRINGS } from './strings.js';
 
@@ -6,38 +6,40 @@ const $ = (id) => document.getElementById(id);
 
 export const hourText = (h) => (h < 12 ? STRINGS.hour.am : STRINGS.hour.pm).replace('{hour}', h % 12 || 12);
 
-export function createControls({ hour, view, onHour, onView, onBorough }) {
-  const slider = $('hour'), prev = $('hour-prev'), next = $('hour-next'), text = $('hour-text');
+export function createControls({ day, hour, view, onTime, onView, onBorough }) {
+  const steppers = [
+    ['day-prev', 'previousDay', -24], ['day-next', 'nextDay', 24],
+    ['hour-prev', 'previousHour', -1], ['hour-next', 'nextHour', 1],
+  ].map(([id, copy, hours]) => ({ button: $(id), copy, hours }));
   const radios = [...document.querySelectorAll('input[name="view"]')];
+  let days = [];                     // ids, once the data has loaded
 
+  const canStep = (hours) => { const t = day * 24 + hour + hours; return t >= 0 && t < days.length * 24; };
   function show() {
-    slider.value = hour;
-    slider.setAttribute('aria-valuetext', hourText(hour));
-    slider.style.setProperty('--at', hour / 23);
-    text.textContent = hourText(hour);
-    prev.disabled = hour === 0;
-    next.disabled = hour === 23;
+    $('day-text').textContent = days.length ? STRINGS.days[days[day]] : '';
+    $('hour-text').textContent = hourText(hour);
+    for (const s of steppers) s.button.disabled = !canStep(s.hours);
     for (const r of radios) r.checked = r.value === view;
     $('legend').hidden = view !== 'stations';
     $('legend-boroughs').hidden = view !== 'connections';
   }
-  function setHour(h) {
-    h = Math.max(0, Math.min(23, h));
-    if (h === hour) return;
-    hour = h;
+  /** Move the time by some hours: past midnight is the next day, if the data has one */
+  function step(hours) {
+    if (!canStep(hours)) return;
+    const t = day * 24 + hour + hours;
+    day = Math.floor(t / 24);
+    hour = t % 24;
     show();
-    onHour(h);
+    onTime(day, hour);
   }
-  slider.addEventListener('input', () => setHour(Number(slider.value)));
-  prev.addEventListener('click', () => setHour(hour - 1));
-  next.addEventListener('click', () => setHour(hour + 1));
+  for (const s of steppers) s.button.addEventListener('click', () => step(s.hours));
   for (const r of radios) r.addEventListener('change', () => { view = r.value; show(); onView(view); });
-  // Arrow keys step the hour from anywhere but a control that uses them itself
+  // Left and right arrow keys step the hour from anywhere but a control that uses them itself
   window.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || document.body.dataset.devEditorMode) return;
     if (e.target.closest?.('input, textarea, select, [contenteditable]')) return;
-    if (e.key === 'ArrowLeft') setHour(hour - 1);
-    if (e.key === 'ArrowRight') setHour(hour + 1);
+    if (e.key === 'ArrowLeft') step(-1);
+    if (e.key === 'ArrowRight') step(1);
   });
 
   // Boroughs of destination, in the connections view: each switches its arcs and fireflies on and off
@@ -60,6 +62,8 @@ export function createControls({ hour, view, onHour, onView, onBorough }) {
   }
 
   return {
+    /** The days there is data for, by id */
+    setDays(ids) { days = ids; show(); },
     refresh() {
       boroughLegend();
       document.title = STRINGS.pageTitle;
@@ -67,8 +71,7 @@ export function createControls({ hour, view, onHour, onView, onBorough }) {
         el.textContent = el.dataset.copy.split('.').reduce((o, k) => o[k], STRINGS);
       }
       $('views').setAttribute('aria-label', STRINGS.views.label);
-      slider.setAttribute('aria-label', STRINGS.hour.label);
-      for (const [b, label] of [[prev, STRINGS.hour.previous], [next, STRINGS.hour.next]]) { b.setAttribute('aria-label', label); b.title = label; }
+      for (const s of steppers) s.button.setAttribute('aria-label', STRINGS.steps[s.copy]);
       for (const c of CONFIG.stations.classes) $(`swatch-${c.id}`).style.background = c.color;
       show();
     },

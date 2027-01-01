@@ -13,21 +13,31 @@
     <div id="ring-select" class="ring" aria-hidden="true" hidden></div>
     <div id="station-tip" aria-hidden="true" hidden></div>
     <aside id="station" hidden></aside>
-    <div id="legend-boroughs" class="panel legend"></div>
-    <div id="legend" class="panel legend" hidden>
-      <span class="key"><i id="swatch-departures"></i><span data-copy="legend.departures"></span></span>
-      <span class="key"><i id="swatch-arrivals"></i><span data-copy="legend.arrivals"></span></span>
-    </div>
-    <div id="controls" class="panel">
-      <div id="views" role="radiogroup">
+    <header id="heading">
+      <h1 data-copy="pageTitle"></h1>
+      <div id="time">
+        <div id="day" class="stepper">
+          <button id="day-next" type="button"><svg viewBox="0 0 14 8" aria-hidden="true"><path d="M7 0l7 8H0z" /></svg></button>
+          <output id="day-text"></output>
+          <button id="day-prev" type="button"><svg viewBox="0 0 14 8" aria-hidden="true"><path d="M7 8L0 0h14z" /></svg></button>
+        </div>
+        <span data-copy="at"></span>
+        <div id="hour" class="stepper">
+          <button id="hour-next" type="button"><svg viewBox="0 0 14 8" aria-hidden="true"><path d="M7 0l7 8H0z" /></svg></button>
+          <output id="hour-text"></output>
+          <button id="hour-prev" type="button"><svg viewBox="0 0 14 8" aria-hidden="true"><path d="M7 8L0 0h14z" /></svg></button>
+        </div>
+      </div>
+    </header>
+    <div id="corner">
+      <div id="views" class="panel" role="radiogroup">
         <label><input type="radio" name="view" value="connections" /><span data-copy="views.connections"></span></label>
         <label><input type="radio" name="view" value="stations" /><span data-copy="views.stations"></span></label>
       </div>
-      <div id="hours">
-        <button id="hour-prev" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8l5 5" /></svg></button>
-        <output id="hour-text" for="hour"></output>
-        <button id="hour-next" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5" /></svg></button>
-        <input id="hour" type="range" min="0" max="23" step="1" />
+      <div id="legend-boroughs" class="panel legend"></div>
+      <div id="legend" class="panel legend" hidden>
+        <span class="key"><i id="swatch-departures"></i><span data-copy="legend.departures"></span></span>
+        <span class="key"><i id="swatch-arrivals"></i><span data-copy="legend.arrivals"></span></span>
       </div>
     </div>
     <div id="credit" data-copy="credit"></div>

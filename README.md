@@ -10,7 +10,7 @@ With no station selected, the panel shows the network's riders and busiest stati
 
 Hovering a station names it. Clicking one shows only its connections and opens a panel with its riders, a graph of them through the day, top destinations and top origins for the hour; clicking empty map or Esc clears it.
 
-Left-drag pans, scrolling zooms (and tilts), right-drag orbits once tilted. The left and right arrow keys step the hour.
+Left-drag pans, scrolling zooms (and tilts), right-drag orbits once tilted. The arrows by the day and hour step them, as do the left and right arrow keys for the hour. Past midnight is the next day, if the data has one.
 
 ## Run
 
@@ -78,7 +78,7 @@ And the rest with ArcGIS Pro's Python again:
 
 `prep_terrain.py` also writes the stations' heights into `stations.json`: run it again after `prep_ridership.py`.
 
-`prep_ridership.py` reads every `MTA_Subway_Origin-Destination*.csv` in `data/` and writes each day of the week it finds, one file per hour. The app shows the first day (`DAY` in `src/main.js`); more days need a day picker.
+`prep_ridership.py` reads every `MTA_Subway_Origin-Destination*.csv` in `data/` and writes each day of the week it finds, one file per hour. The app starts on the first day, and the day arrows step through the rest.
 
 Each trip has one hour in the source, so departures and arrivals both use that hour. The Staten Island Railway has no ridership in the source and is left out.
 
