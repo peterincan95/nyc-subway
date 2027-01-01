@@ -3,27 +3,27 @@
 export const CONFIG = {
   // Arcs: one per pair of stations, shared by both directions
   arcs: {
-    color: '#6fa8ff',
-    opacity: 0.1,              // 0–1, of the busiest arcs
-    width: 1,                  // px
-    fullRiders: 250,           // riders in the hour at which an arc reaches its full opacity
+    color: '#70aeff',
+    opacity: 0.01,             // 0–1, of the busiest arcs
+    width: 1.25,               // px
+    fullRiders: 1,             // riders in the hour at which an arc reaches its full opacity
     opacityCurve: 0.75,        // 1 = opacity in proportion to riders, lower = quiet arcs show more
-    minRiders: 0,              // arcs with fewer riders in the hour aren't drawn
-    height: 0.22,              // arc height as a fraction of the distance between the stations
+    minRiders: 3,              // arcs with fewer riders in the hour aren't drawn
+    height: 0.26,              // arc height as a fraction of the distance between the stations
     blend: 'additive',         // additive or normal
   },
 
   // Fireflies: points of light travelling along the arcs
   fireflies: {
-    color: '#8fc1ff',          // glow
+    color: '#009dff',          // glow
     coreColor: '#ffffff',
-    size: 2.6,                 // px, the bright core
-    glow: 3.5,                 // glow width, × the core
-    glowOpacity: 0.3,          // 0–1
-    opacity: 0.9,              // 0–1
+    size: 1.5,                 // px, the bright core
+    glow: 4.9,                 // glow width, × the core
+    glowOpacity: 0.19,         // 0–1
+    opacity: 0.66,             // 0–1
     overviewScale: 0.45,       // size when zoomed right out, × size
     perspective: 0.7,          // 0 = same size at every depth, 1 = true perspective
-    speed: 900,                // m/s along the arc, the same for every firefly
+    speed: 450,                // m/s along the arc, the same for every firefly
     ridersPerDot: 10,          // riders each firefly stands for
     endFade: 250,              // m over which they appear and vanish at each end
   },
@@ -32,7 +32,7 @@ export const CONFIG = {
   stations: {
     maxHeight: 6000,           // m, the column of the busiest station and hour
     scale: 'linear',           // linear or sqrt
-    width: 110,                // m
+    width: 45,                 // m
     minWidth: 3,               // px, so columns stay visible when zoomed out
     gap: 0.15,                 // space between the two columns, × their width
     opacity: 1,                // 0–1
