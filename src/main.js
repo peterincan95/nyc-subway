@@ -111,7 +111,7 @@ async function init() {
     panel.show({ i: selected, hour, day: data.day(day), pairs: all });
     const pairs = selected < 0 ? all : pairsOf(all, selected);
     const arcs = createArcs(pairs, stationTexture, riderStep, selected >= 0);
-    const dots = createFireflies(pairs, stationTexture, riderStep);
+    const dots = createFireflies(pairs, stationTexture, riderStep, selected >= 0);
     arcs.refresh();
     dots.refresh();
     arcsGroup.add(arcs.group);

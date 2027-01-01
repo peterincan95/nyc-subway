@@ -56,7 +56,6 @@ const look = {
   uSprite: { value: sprite },
   uTime: { value: 0 },
   uSize: { value: 1 },          // px, the whole sprite
-  uOpacity: { value: 1 },
   uSpeed: { value: 1 },
   uEndFade: { value: 1 },
   uPerspective: { value: 1 },
@@ -65,6 +64,8 @@ const look = {
   uPixelRatio: { value: 1 },
 };
 export const fireflyLook = look;
+// Opacity and brightness, of all fireflies and of a selected station's
+const light = { value: new THREE.Vector2(1, 1) }, selectedLight = { value: new THREE.Vector2(1, 1) };
 
 const SPRITE_PX = 128;
 const MAX_CLASSES = 8;
@@ -109,7 +110,8 @@ export function refreshFireflyLook() {
   const arc = arcLengthTable();
   look.uAlong.value = arc.table;
   look.uLength.value = arc.length;
-  look.uOpacity.value = c.opacity;
+  light.value.set(c.opacity, c.brightness);
+  selectedLight.value.set(c.selectedOpacity, c.selectedBrightness);
   look.uSpeed.value = c.speed;
   look.uEndFade.value = Math.max(c.endFade, 1);
   look.uPerspective.value = c.perspective;
@@ -121,7 +123,8 @@ export function updateFireflies(dt, tilt) {
   look.uSize.value = spriteSize * (c.overviewScale + (1 - c.overviewScale) * tilt);
 }
 
-export function createFireflies(pairs, stationTexture, riderStep) {
+/** selected: these are a selected station's */
+export function createFireflies(pairs, stationTexture, riderStep, selected = false) {
   const fade = { value: 0 };
   const geometry = new THREE.BufferGeometry();
   geometry.boundingSphere = EVERYWHERE;
@@ -132,7 +135,7 @@ export function createFireflies(pairs, stationTexture, riderStep) {
     blending: THREE.CustomBlending,
     blendSrc: THREE.OneFactor,
     blendDst: THREE.OneFactor,
-    uniforms: { ...SHARED, ...DOF, ...look, uFade: fade, uStations: { value: stationTexture } },
+    uniforms: { ...SHARED, ...DOF, ...look, uLight: selected ? selectedLight : light, uFade: fade, uStations: { value: stationTexture } },
     vertexShader: /* glsl */ `
       uniform float uTime, uSize, uSpeed, uEndFade, uPerspective, uLength, uPixelRatio, uZoomDistance;
       uniform float uAlong[${STEPS + 1}];
@@ -166,12 +169,13 @@ export function createFireflies(pairs, stationTexture, riderStep) {
       }`,
     fragmentShader: /* glsl */ `
       uniform sampler2D uSprite;
-      uniform float uOpacity, uFade;
+      uniform vec2 uLight;         // opacity, brightness
+      uniform float uFade;
       varying float vLight;
       varying float vClass;
       void main() {
         vec2 uv = vec2((floor(vClass + 0.5) + gl_PointCoord.x) / ${MAX_CLASSES}.0, gl_PointCoord.y);
-        gl_FragColor = texture2D(uSprite, uv) * (uOpacity * uFade * vLight);
+        gl_FragColor = min(texture2D(uSprite, uv) * uLight.y, 1.0) * (uLight.x * uFade * vLight);
       }`,
   });
   const points = new THREE.Points(geometry, material);

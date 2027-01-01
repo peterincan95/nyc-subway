@@ -22,6 +22,9 @@ export const CONFIG = {
     glow: 4.9,                 // glow width, × the core
     glowOpacity: 0.19,         // 0–1
     opacity: 0.75,             // 0–1
+    brightness: 1,             // × their light, before opacity: the glow fills out, the core stays at full
+    selectedOpacity: 1,        // 0–1, while a station is selected and only its fireflies show
+    selectedBrightness: 2,     // likewise
     overviewScale: 0.45,       // size when zoomed right out, × size
     perspective: 0.7,          // 0 = same size at every depth, 1 = true perspective
     speed: 450,                // m/s along the arc, the same for every firefly
