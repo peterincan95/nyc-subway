@@ -16,6 +16,7 @@ import { createArcs } from './arcs.js';
 import { createFireflies, refreshFireflyLook, updateFireflies, fireflyLook, showClass } from './fireflies.js';
 import { createColumns } from './columns.js';
 import { createStationCircles } from './stationCircles.js';
+import { createLens } from './lens.js';
 import { createStaticPass } from './staticPass.js';
 import { createCameraRig } from './camera.js';
 import { createControls } from './controls.js';
@@ -32,8 +33,10 @@ async function init() {
   const controls = createControls({ day: state.day, hour: state.hour, view: state.view, onTime: setTime, onView: setView, onBorough: setBorough });
   controls.refresh();
   const data = await loadData();
-  controls.setDays(data.meta.days.map((d) => d.id));
-  const { stations, riderStep, maxStationRiders } = data.meta;
+  const dayIds = data.meta.days.map((d) => d.id);
+  state.day = Math.max(0, dayIds.indexOf(CONFIG.startDay));
+  controls.setDays(dayIds, state.day);
+  const { stations, maxStationRiders } = data.meta;
 
   // ---------- Renderer ----------
   const canvas = document.getElementById('scene');
@@ -46,14 +49,15 @@ async function init() {
 
   // ---------- Content: what only changes with the view, and the fireflies drawn every frame ----------
   const still = createStaticPass(renderer);
-  const live = new THREE.Scene();
+  const live = new THREE.Scene(), lens = createLens(renderer);
   live.add(still.quad);
-  const basemap = createBasemap(data.land, data.coast);
+  const basemap = createBasemap(data.land, data.coast, data.routes);
   const shadows = createShadows(renderer);
   const buildings = createBuildings(() => { dirty = true; }, shadows);
-  still.scene.add(basemap.water, basemap.land, basemap.coast, buildings.group);
+  still.scene.add(basemap.water, basemap.land, basemap.parks, basemap.coast, basemap.routes, buildings.group);
   const columns = createColumns(stations, maxStationRiders);
   still.scene.add(columns.group);
+  shadows.scene.add(columns.casts);
   const circles = createStationCircles(stations, maxStationRiders, columns.mix);
   still.scene.add(circles.group);
   const stops = createStops(stations);
@@ -92,7 +96,7 @@ async function init() {
     picker.setSelected(i);
     showConnections().catch(console.error);
   }
-  const panel = createStationPanel({ stations, riderStep, view: state.view, onSelect: select, onHour: (h) => controls.setHour(h) });
+  const panel = createStationPanel({ stations, view: state.view, onSelect: select, onHour: (h) => controls.setHour(h) });
   const picker = createStationPicker(canvas, {
     stations, camera, onSelect: select, label: stationLabel,
     markerSize: (i) => (state.view === 'connections' ? stops.size : circles.size(i)),
@@ -106,9 +110,9 @@ async function init() {
   /** Fade to the arcs and fireflies of the hour and station chosen */
   async function showConnections() {
     const { day, hour, selected } = state;
-    const all = await data.pairs(day, hour);
+    const all = await data.pairs(day, hour), riderStep = data.riderStep(day, hour);
     if (state.day !== day || state.hour !== hour || state.selected !== selected) return;   // moved on while loading
-    panel.show({ i: selected, hour, day: data.day(day), pairs: all });
+    panel.show({ i: selected, hour, day: data.day(day), pairs: all, riderStep });
     const pairs = selected < 0 ? all : pairsOf(all, selected);
     const arcs = createArcs(pairs, stationTexture, riderStep, selected >= 0);
     const dots = createFireflies(pairs, stationTexture, riderStep, selected >= 0);
@@ -242,9 +246,11 @@ async function init() {
       for (const h of hours) h.arcs.sample(budget / hours.length, smoothing ? still.samples : 0);
       if (!smoothing) {
         GROUND.uEye.value.copy(camera.position);
-        shadows.update(camera, rig.distance, LIGHT.uSunDir.value);
+        const tall = SHADOW.uShadowTall.value = columns.castShadows();
+        shadows.update(camera, rig.distance, LIGHT.uSunDir.value, tall ? CONFIG.stations.maxHeight : 0);
         buildings.update(camera);
-        if (buildings.group.visible) shadows.render(); else SHADOW.uShadowOn.value.set(0, 0);
+        if (!buildings.group.visible) for (const c of shadows.scene.children) if (c !== columns.casts) c.visible = false;
+        if (buildings.group.visible || tall) shadows.render(); else SHADOW.uShadowOn.value.set(0, 0);
       }
       SHADOW.uShadowTurn.value = smoothing ? still.samples : 0;
       still.render(camera, smoothing);
@@ -253,6 +259,7 @@ async function init() {
     } else drewStill = false;
     dirty = false;
     renderer.render(live, camera);
+    lens.render(camera);
     stats.frames++;
     stats.calls = renderer.info.render.calls;
     stats.triangles = renderer.info.render.triangles;

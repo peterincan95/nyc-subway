@@ -45,6 +45,20 @@ export const CONFIG = {
     startSize: 2,              // px, zoomed right out (maxZoomDistance)
     endSize: 13.5,             // px, zoomed right in (minZoomDistance)
     opacity: 0.55,             // 0–1
+    symbol: {
+      layers: [
+        {
+          icon: "shape/circle",
+          size: 12,
+          fill: "#888888",
+          stroke: "#ffffff",
+          strokeWidth: 2.75,
+          classColor: "fill",
+          strokeOpacity: 1,
+          fillOpacity: 0.46,
+        },
+      ],
+    },
   },
 
   // Station circles, looking straight down: departures and arrivals in the hour, concentric.
@@ -70,9 +84,10 @@ export const CONFIG = {
     minWidth: 3,               // px, so columns stay visible when zoomed out
     gap: 0.15,                 // space between the two columns, × their width
     opacity: 1,                // 0–1
-    sideShade: 0.5,            // brightness of the darkest side, × the top
-    dimSaturation: 0.15,       // 0 grey to 1 full colour, of the stations not selected, circles too
-    dimBrightness: 0.25,       // 0 black to 1 unchanged, likewise
+    light: 0.85,               // 0–1, how much the sun, sky and shadows shade them: 0 = their plain colour
+    shadow: true,              // cast shadows on the city (light.shadows)
+    dimSaturation: 0.3,        // 0 grey to 1 full colour, of the stations not selected, circles too
+    dimBrightness: 0.35,       // 0 black to 1 unchanged, likewise
     riseStart: 0.1,            // tilt (0 top-down, 1 fully tilted) at which they start to rise
     riseEnd: 0.7,              // tilt at which they stand at full height
     classes: [
@@ -95,6 +110,12 @@ export const CONFIG = {
     exaggeration: 1,           // × true height, of the terrain
     symbol: { layers: [{ type: "fill", color: "#888888", opacity: 1, classColor: true }] },
   },
+  parks: {                     // parks, cemeteries, golf courses, nature reserves
+    color: '#26382a',
+    opacity: 0.3,
+    symbol: { layers: [{ type: "fill", color: "#888888", opacity: 1, classColor: true }] },
+  },
+  routes: { color: '#9aa3ad', opacity: 0.55, width: 1.25 },  // the subway's lines on the ground; width in px, 0 = none
   coast: { color: '#7b828a', opacity: 1, width: 0.25 },   // the shoreline; width in px, 0 = none
 
   // Buildings, extruded to their roof height. Too small to see, they turn into shading on the ground
@@ -129,6 +150,14 @@ export const CONFIG = {
     strength: 3.4,             // blur for the distance from the focus
     maxBlur: 0.012,            // largest blur radius, fraction of the screen's height
     sharpRange: 0.19,          // distance from the focus that stays sharp, fraction of the focus distance
+  },
+
+  // The camera's lens, over the whole picture
+  lens: {
+    chromaticAberration: 0.009,// 0–0.03, share of the screen: how far the colours smear at the corners
+    dispersionSteps: 8,        // 3–32, samples along the smear: more is smoother and slower
+    vignette: 0.46,            // 0–1, how much the corners darken
+    vignetteSoftness: 0.8,     // 0.1–1, how far in from the corners it starts
   },
 
   // Route bullets, by the routes that share a colour (the MTA's: data.ny.gov/d/3uhz-sej2). Letters go black on light colours
@@ -183,6 +212,7 @@ export const CONFIG = {
   smoothFrames: 48,            // frames averaged once the camera is still: smooth edges, every arc
 
   // Opening state
+  startDay: 'friday',          // as in strings.js
   startHour: 8,                // 0–23
   startView: 'connections',    // connections or stations
   dataPath: './data/',

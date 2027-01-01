@@ -1,4 +1,5 @@
-// The ground: water at height 0, the land's terrain and the shoreline, lit by the sun and sky.
+// The ground: water at height 0, the land's terrain, its parks, the shoreline and the subway's routes,
+// lit by the sun and sky.
 // Each layer is a group of its own, one draw call per stroke or fill, and only redrawn when the
 // view changes (see staticPass.js).
 //
@@ -12,9 +13,9 @@ import { GROUND, RISE_GLSL } from './groundMaps.js';
 
 const group = (order) => Object.assign(new THREE.Group(), { userData: { order } });
 
-export function createBasemap(landBuffer, coastBuffer) {
+export function createBasemap(landBuffer, coastBuffer, routesBuffer) {
   const [nVerts, nIdx] = new Uint32Array(landBuffer, 0, 2);
-  const land = group(1), coast = group(2), water = group(0);
+  const land = group(1), parks = group(1.5), coast = group(2), routes = group(2.5), water = group(0);
 
   const landGeometry = new THREE.BufferGeometry();
   landGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(landBuffer, 8, nVerts * 3), 3));
@@ -24,16 +25,23 @@ export function createBasemap(landBuffer, coastBuffer) {
   waterGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-R, -R, 0, -R, R, 0, R, R, 0, R, -R, 0]), 3));
   waterGeometry.setIndex([0, 1, 2, 0, 2, 3]);
 
-  const coastGeometry = new THREE.InstancedBufferGeometry();
-  // x: which end (0 / 1), y: which side
-  coastGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, -1, 1, -1, 1, 1, 0, 1]), 2));
-  coastGeometry.setIndex([0, 1, 2, 0, 2, 3]);
-  const segs = new THREE.InstancedInterleavedBuffer(new Float32Array(coastBuffer), 5);
-  coastGeometry.setAttribute('ends', new THREE.InterleavedBufferAttribute(segs, 4, 0));
-  coastGeometry.setAttribute('start', new THREE.InterleavedBufferAttribute(segs, 1, 4));
-  coastGeometry.instanceCount = segs.count;
+  // Lines as one instance per segment: both ends, the distance along the line and, if it has them, the ends' heights
+  const lineGeometry = (buffer, heights) => {
+    const g = new THREE.InstancedBufferGeometry();
+    // x: which end (0 / 1), y: which side
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, -1, 1, -1, 1, 1, 0, 1]), 2));
+    g.setIndex([0, 1, 2, 0, 2, 3]);
+    const segs = new THREE.InstancedInterleavedBuffer(new Float32Array(buffer), heights ? 7 : 5);
+    g.setAttribute('ends', new THREE.InterleavedBufferAttribute(segs, 4, 0));
+    g.setAttribute('start', new THREE.InterleavedBufferAttribute(segs, 1, 4));
+    if (heights) g.setAttribute('heights', new THREE.InterleavedBufferAttribute(segs, 2, 5));
+    g.instanceCount = segs.count;
+    return g;
+  };
+  const coastGeometry = lineGeometry(coastBuffer, false), routesGeometry = lineGeometry(routesBuffer, true);
 
-  const surface = (geometry, uniforms, shade, behind = 0) => (fill) => new THREE.Mesh(geometry, new THREE.ShaderMaterial({
+  // cover: GLSL for how much of the surface is there, from ground (m)
+  const surface = (geometry, uniforms, shade, behind = 0, cover = '') => (fill) => new THREE.Mesh(geometry, new THREE.ShaderMaterial({
     transparent: true,
     side: THREE.DoubleSide,
     uniforms: { ...SHARED, ...LIGHT, ...GROUND, ...uniforms, ...fillUniforms([fill]), uOffset: { value: new THREE.Vector2(fill.offsetX ?? 0, fill.offsetY ?? 0) } },
@@ -57,12 +65,15 @@ export function createBasemap(landBuffer, coastBuffer) {
       ${shade}
       void main() {
         vec2 ground = vec2(vWorld.x, -vWorld.z);
+        ${cover ? `float there = ${cover};
+        if (there <= 0.0) discard;` : ''}
         vec4 c = symbolFill(ground / uMpp, ground / (2.0 * uEdgeFade.y) + 0.5, 0.0);
+        ${cover ? 'c.a *= there;' : ''}
         gl_FragColor = vec4(shade(c.rgb), c.a * fadeAt(vWorld));
       }`,
   }));
   const landLook = { uBuilding: { value: new THREE.Color() }, uBuildings: { value: 1 }, uRelief: { value: 1 } };
-  const landMesh = surface(landGeometry, landLook, /* glsl */ `
+  const landShade = /* glsl */ `
     uniform sampler2D uSlopeX, uSlopeZ, uSky, uCover, uTall, uFarSlopeX, uFarSlopeZ;
     uniform vec3 uCityBox, uRegionBox, uBuilding;
     uniform float uMaxSlope, uMaxTall, uTerrain, uBuildings, uRelief;
@@ -93,10 +104,29 @@ export function createBasemap(landBuffer, coastBuffer) {
       if (texture2D(uCover, uv).r < 0.02) risen = rise(12.0, vWorld);
       float sun = sunReach(vWorld, vec3(0.0, 1.0, 0.0), openness(sky), city * uBuildings * risen);
       return mix(lit(color, n, sky, sun), lit(uBuilding, n, 1.0, 1.0), cover);
-    }`);
+    }`;
+  const landMesh = surface(landGeometry, landLook, landShade);
+  // The land again, where it is green, so parks get the same light, shadows and buildings. The maps
+  // hold the distance to a park's edge, in their own px: an edge stays sharp however close
+  const parksMesh = surface(landGeometry, landLook, landShade + /* glsl */ `
+    uniform sampler2D uGreen, uFarGreen;
+    uniform float uGreenReach;
+    float inPark(sampler2D map, vec2 uv) {
+      vec2 px = fwidth(uv) * vec2(textureSize(map, 0));
+      float d = (texture2D(map, uv).r * 255.0 - 128.0) / 127.0 * uGreenReach;
+      return clamp(d / clamp(max(px.x, px.y), 0.05, 2.0 * uGreenReach) + 0.5, 0.0, 1.0);
+    }
+    float green() {
+      vec2 uv = (vWorld.xz - uCityBox.xy) / uCityBox.z;
+      vec2 e = smoothstep(0.0, 0.02, min(uv, 1.0 - uv));
+      return mix(inPark(uFarGreen, (vWorld.xz - uRegionBox.xy) / uRegionBox.z), inPark(uGreen, uv), e.x * e.y);
+    }`, 0, 'green()');
   const waterLook = { uRoughness: { value: 0.3 }, uGlint: { value: 1 }, uSheen: { value: 0.4 } };
-  const waterMesh = surface(waterGeometry, waterLook, /* glsl */ `
-    uniform float uRoughness, uGlint, uSheen;
+  const waterMesh = surface(waterGeometry, { ...waterLook, uBuilding: landLook.uBuilding, uBuildings: landLook.uBuildings }, /* glsl */ `
+    uniform float uRoughness, uGlint, uSheen, uMaxTall, uBuildings;
+    uniform sampler2D uCover, uTall;
+    uniform vec3 uCityBox, uBuilding;
+    ${RISE_GLSL}
     vec3 shade(vec3 color) {
       vec3 n = vec3(0.0, 1.0, 0.0), v = normalize(cameraPosition - vWorld), h = normalize(v + uSunDir);
       float nv = max(v.y, 1e-3), nl = max(uSunDir.y, 0.0), nh = h.y;
@@ -107,9 +137,16 @@ export function createBasemap(landBuffer, coastBuffer) {
       float vis = 0.5 / max(nl * sqrt(nv * nv * (1.0 - a2) + a2) + nv * sqrt(nl * nl * (1.0 - a2) + a2), 1e-4);
       float f = 0.02 + 0.98 * pow(1.0 - max(dot(v, h), 0.0), 5.0), fresnel = 0.02 + 0.98 * pow(1.0 - nv, 5.0);
       float sun = sunReach(vWorld, n, 1.0, 1.0);
-      return lit(color, n, 1.0, sun) + uSunLight * (d * vis * f * nl * uGlint * sun) + uSkyLight * (fresnel * uSheen);
+      vec3 water = lit(color, n, 1.0, sun) + uSunLight * (d * vis * f * nl * uGlint * sun) + uSkyLight * (fresnel * uSheen);
+      // Buildings on piers that haven't risen yet, as on the land
+      vec2 uv = (vWorld.xz - uCityBox.xy) / uCityBox.z;
+      vec2 e = smoothstep(0.0, 0.02, min(uv, 1.0 - uv));
+      float tall = texture2D(uTall, uv).r;
+      float cover = texture2D(uCover, uv).r * e.x * e.y * uBuildings * (1.0 - rise(tall * tall * uMaxTall, vWorld));
+      return mix(water, lit(uBuilding, n, 1.0, 1.0), cover);
     }`, 0.003);           // behind the land: much of the shore is at the water's own height, and the two would flicker
-  const coastMesh = (stroke) => new THREE.Mesh(coastGeometry, new THREE.ShaderMaterial({
+  const lineMesh = (geometry) => (stroke) => new THREE.Mesh(geometry, new THREE.ShaderMaterial({
+    defines: geometry.attributes.heights ? { HEIGHTS: 1 } : {},
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
@@ -117,10 +154,18 @@ export function createBasemap(landBuffer, coastBuffer) {
     vertexShader: /* glsl */ `
       attribute vec4 ends;
       attribute float start;
+      #ifdef HEIGHTS
+        attribute vec2 heights;
+        uniform float uTerrain;
+      #endif
       varying vec3 vWorld;
       ${RIBBON_VERTEX}
       void main() {
         vec3 w0 = vec3(ends.x, 0.0, ends.y), w1 = vec3(ends.z, 0.0, ends.w);
+        #ifdef HEIGHTS
+          w0.y = heights.x * uTerrain;
+          w1.y = heights.y * uTerrain;
+        #endif
         vec4 p0 = projectionMatrix * viewMatrix * vec4(w0, 1.0), p1 = projectionMatrix * viewMatrix * vec4(w1, 1.0);
         vWorld = mix(w0, w1, position.x);
         gl_Position = ribbon(mix(p0, p1, position.x), p0, p1, position.y, start + position.x * distance(w0, w1));
@@ -134,11 +179,9 @@ export function createBasemap(landBuffer, coastBuffer) {
   }));
 
   return {
-    water, land, coast,
+    water, land, parks, coast, routes,
     /** 1 to show buildings in the ground's shading, 0 to hide them with the buildings layer */
     showBuildings(on) { landLook.uBuildings.value = on ? 1 : 0; },
-    segments: segs.count,
-    triangles: nIdx / 3,
     refresh() {
       const w = CONFIG.water;
       waterLook.uRoughness.value = Math.max(w.roughness, 0.02);
@@ -149,7 +192,9 @@ export function createBasemap(landBuffer, coastBuffer) {
       SHARED.uTerrain.value = CONFIG.land.exaggeration;
       syncMeshes(water, fillsOf(w), waterMesh);
       syncMeshes(land, fillsOf(CONFIG.land), landMesh);
-      syncMeshes(coast, strokesOf(CONFIG.coast).filter((s) => s.width > 0), coastMesh);
+      syncMeshes(parks, fillsOf(CONFIG.parks), parksMesh);
+      syncMeshes(coast, strokesOf(CONFIG.coast).filter((s) => s.width > 0), lineMesh(coastGeometry));
+      syncMeshes(routes, strokesOf(CONFIG.routes).filter((s) => s.width > 0), lineMesh(routesGeometry));
     },
   };
 }

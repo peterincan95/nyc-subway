@@ -47,7 +47,7 @@ export function topStations(totals, n = TOP_STATIONS) {
     .filter((s) => s.riders > 0).sort((x, y) => y.riders - x.riders).slice(0, n);
 }
 
-export function createStationPanel({ stations, riderStep, view, onSelect, onHour }) {
+export function createStationPanel({ stations, view, onSelect, onHour }) {
   const panel = document.getElementById('station');
   let shown = null;
 
@@ -71,7 +71,7 @@ export function createStationPanel({ stations, riderStep, view, onSelect, onHour
   function render() {
     panel.hidden = !shown;
     if (!shown) return;
-    const { i, hour, day, pairs } = shown;
+    const { i, hour, day, pairs, riderStep } = shown;
     const totals = day[hour];
     const T = STRINGS.station;
     panel.classList.toggle('overview', i < 0);
@@ -110,7 +110,7 @@ export function createStationPanel({ stations, riderStep, view, onSelect, onHour
   }
 
   return {
-    /** data: { i, hour, day, pairs }; i is -1 for the overview, day is each hour's totals */
+    /** data: { i, hour, day, pairs, riderStep }; i is -1 for the overview, day is each hour's totals */
     show(data) {
       if (shown?.i !== data.i) panel.scrollTop = 0;
       shown = data;

@@ -4,14 +4,16 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title></title>
-    <link rel="icon" href="data:," />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   </head>
   <body>
     <canvas id="scene"></canvas>
     <div id="loading" role="status"><span data-copy="loading"></span></div>
-    <div id="ring-hover" class="ring" aria-hidden="true" hidden></div>
-    <div id="ring-select" class="ring" aria-hidden="true" hidden></div>
-    <div id="station-tip" aria-hidden="true" hidden></div>
+    <div id="markers" aria-hidden="true">
+      <div id="ring-hover" class="ring" hidden></div>
+      <div id="ring-select" class="ring" hidden></div>
+      <div id="station-tip" hidden></div>
+    </div>
     <aside id="station" hidden></aside>
     <header id="heading">
       <h1 data-copy="pageTitle"></h1>
@@ -19,12 +21,14 @@
         <div id="day" class="stepper">
           <button id="day-next" type="button"><svg viewBox="0 0 14 8" aria-hidden="true"><path d="M7 0l7 8H0z" /></svg></button>
           <output id="day-text"></output>
+          <div id="day-sizer" class="sizer" aria-hidden="true"></div>
           <button id="day-prev" type="button"><svg viewBox="0 0 14 8" aria-hidden="true"><path d="M7 8L0 0h14z" /></svg></button>
         </div>
         <span data-copy="at"></span>
         <div id="hour" class="stepper">
           <button id="hour-next" type="button"><svg viewBox="0 0 14 8" aria-hidden="true"><path d="M7 0l7 8H0z" /></svg></button>
           <output id="hour-text"></output>
+          <div id="hour-sizer" class="sizer" aria-hidden="true"></div>
           <button id="hour-prev" type="button"><svg viewBox="0 0 14 8" aria-hidden="true"><path d="M7 8L0 0h14z" /></svg></button>
         </div>
       </div>
