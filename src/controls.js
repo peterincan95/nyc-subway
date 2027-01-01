@@ -6,7 +6,7 @@ const $ = (id) => document.getElementById(id);
 
 export const hourText = (h) => (h < 12 ? STRINGS.hour.am : STRINGS.hour.pm).replace('{hour}', h % 12 || 12);
 
-export function createControls({ hour, view, onHour, onView }) {
+export function createControls({ hour, view, onHour, onView, onBorough }) {
   const slider = $('hour'), prev = $('hour-prev'), next = $('hour-next'), text = $('hour-text');
   const radios = [...document.querySelectorAll('input[name="view"]')];
 
@@ -40,13 +40,21 @@ export function createControls({ hour, view, onHour, onView }) {
     if (e.key === 'ArrowRight') setHour(hour + 1);
   });
 
-  // Boroughs of destination, in the connections view
+  // Boroughs of destination, in the connections view: each switches its arcs and fireflies on and off
+  const off = new Set();
   function boroughLegend() {
     const span = (copy, className = '') => Object.assign(document.createElement('span'), { className, textContent: copy.split('.').reduce((o, k) => o[k], STRINGS) });
     $('legend-boroughs').replaceChildren(span('legend.destination', 'heading'), ...CONFIG.fireflies.classes.map((c) => {
-      const key = span(`boroughs.${c.id}`, 'key'), swatch = document.createElement('i');
-      swatch.style.background = c.color;
-      key.prepend(swatch);
+      const key = Object.assign(document.createElement('button'), { type: 'button', className: 'key' });
+      key.append(document.createElement('i'), span(`boroughs.${c.id}`));
+      key.style.setProperty('--color', c.color);
+      key.setAttribute('aria-pressed', !off.has(c.id));
+      key.addEventListener('click', () => {
+        const on = off.delete(c.id);
+        if (!on) off.add(c.id);
+        key.setAttribute('aria-pressed', on);
+        onBorough(c.id, on);
+      });
       return key;
     }));
   }

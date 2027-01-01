@@ -14,6 +14,7 @@ export const SHARED = {
   uEdgeFade: { value: new THREE.Vector2(1, 2) },
   uArcHeight: { value: 0 },
   uClassColor: { value: Array.from({ length: 8 }, () => new THREE.Vector3(1, 1, 1)) },   // by borough, linear
+  uClassOn: { value: new Array(8).fill(1) },       // 0–1, boroughs switched on in the legend
 };
 
 // Given to a symbol as its class colour, to find the strokes that should take the borough's

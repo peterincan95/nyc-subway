@@ -3,6 +3,7 @@
 // hour is one small upload and hiding quiet arcs only lowers the instance count.
 //
 // Colour: each direction's is its destination's borough, mixed by the riders going each way.
+// A borough switched off in the legend takes its direction out; an arc goes when both are out.
 //
 // Blending 60,000 long overlapping lines is the most expensive thing on the map, so no frame
 // draws them all. Each draws a random part of them, within a budget: an arc fainter than a
@@ -33,6 +34,22 @@ export function createArcs(pairs, stationTexture, riderStep, selected = false) {
   const look = { uFullRiders: { value: 1 }, uCurve: { value: 1 }, uFloor: { value: 1e-6 }, uSample: { value: 0 } };
   let light = new Float64Array(1);           // running total of the arcs' brightness, busiest first
 
+  // Part of the arcs' brightness left with some boroughs switched off, so the budget goes to those
+  const classOf = (i) => stationTexture.image.data[i * 4 + 2];
+  let share = 1, shareFor = null;
+  function shownShare() {
+    const on = SHARED.uClassOn.value.map((v) => v > 0), key = `${on} ${light.length}`;
+    if (key === shareFor) return share;
+    shareFor = key;
+    let sum = 0;
+    for (let i = 0; i < light.length - 1; i++) {
+      const k = i * 4;
+      if ((pairs[k + 3] && on[classOf(pairs[k])]) || (pairs[k + 2] && on[classOf(pairs[k + 1])])) sum += light[i + 1] - light[i];
+    }
+    share = light.at(-1) > 0 ? Math.max(sum / light.at(-1), 1e-3) : 1;
+    return share;
+  }
+
   const make = (stroke) => new THREE.Mesh(geometry, new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -49,17 +66,21 @@ export function createArcs(pairs, stationTexture, riderStep, selected = false) {
       uniform vec3 uColor;
       uniform bool uByClass;
       uniform vec3 uClassColor[8];
+      uniform float uClassOn[8];
       varying float vRiders;
       varying vec3 vColor;
       ${RIBBON_VERTEX}
       ${ARC_GLSL}
       void main() {
         vec2 a = stationAt(pair.x), b = stationAt(pair.y);
-        vec3 toA = uClassColor[int(stationClass(pair.x) + 0.5)], toB = uClassColor[int(stationClass(pair.y) + 0.5)];
-        vColor = uByClass ? mix(toB, toA, pair.w / max(pair.z + pair.w, 1.0)) : uColor;
+        int classA = int(stationClass(pair.x) + 0.5), classB = int(stationClass(pair.y) + 0.5);
+        float onA = pair.w > 0.0 ? uClassOn[classA] : 0.0, onB = pair.z > 0.0 ? uClassOn[classB] : 0.0;
+        float toA = pair.w * onA, toB = pair.z * onB;      // riders going to a, to b
+        if (toA + toB <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+        vColor = uByClass ? mix(uClassColor[classB], uClassColor[classA], toA / (toA + toB)) : uColor;
         float t = position.x, t0 = max(t - 0.02, 0.0), t1 = min(t + 0.02, 1.0);
         mat4 m = projectionMatrix * viewMatrix;
-        vRiders = pow(min((pair.z + pair.w) * uRiderStep / uFullRiders, 1.0), uCurve);
+        vRiders = pow(min((toA + toB) * uRiderStep / uFullRiders, 1.0), uCurve) * max(onA, onB);
         // Drawn this time? Each arc takes even turns, starting at random
         uint h = uint(gl_InstanceID) * 2654435761u;
         h = (h ^ (h >> 15)) * 2246822519u;
@@ -94,6 +115,7 @@ export function createArcs(pairs, stationTexture, riderStep, selected = false) {
     },
     /** Choose the arcs for one draw: about budget of them, a different part for each sample */
     sample(budget, n) {
+      budget /= shownShare();
       look.uSample.value = n;
       const count = light.length - 1;
       let lo = 1e-6, hi = Math.max(1, light[count] / budget);   // above 1 when most arcs are at full brightness

@@ -6,6 +6,8 @@ A 3D map of trips between New York City subway stations, hour by hour (three.js,
   Colour is the borough of destination; an arc mixes its two directions' colours by their riders.
 - **Stations**: two columns per station, departures and arrivals in the hour.
 
+With no station selected, the panel shows the network's riders and busiest stations for the hour. The boroughs in the legend switch the trips to each on and off.
+
 Hovering a station names it. Clicking one shows only its connections and opens a panel with its riders, top destinations and top origins for the hour; clicking empty map or Esc clears it.
 
 Left-drag pans, scrolling zooms (and tilts), right-drag orbits once tilted. The left and right arrow keys step the hour.

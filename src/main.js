@@ -25,8 +25,8 @@ const FOV = 40;
 const DAY = 0;                       // index in meta.days; one day for now
 
 async function init() {
-  const state = { hour: CONFIG.startHour, view: CONFIG.startView, selected: -1 };
-  const controls = createControls({ hour: state.hour, view: state.view, onHour: setHour, onView: setView });
+  const state = { hour: CONFIG.startHour, view: CONFIG.startView, selected: -1, off: new Set() };   // off: boroughs switched off in the legend
+  const controls = createControls({ hour: state.hour, view: state.view, onHour: setHour, onView: setView, onBorough: setBorough });
   controls.refresh();
   const data = await loadData();
   const { stations, riderStep, maxStationRiders } = data.meta;
@@ -90,7 +90,7 @@ async function init() {
     const { hour, selected } = state;
     const all = await data.pairs(DAY, hour);
     if (state.hour !== hour || state.selected !== selected) return;   // moved on while loading
-    panel.show(selected < 0 ? null : { i: selected, hourText: hourText(hour), totals: data.totals(DAY, hour), pairs: all });
+    panel.show({ i: selected, hourText: hourText(hour), totals: data.totals(DAY, hour), pairs: all });
     const pairs = selected < 0 ? all : pairsOf(all, selected);
     const arcs = createArcs(pairs, stationTexture, riderStep, selected >= 0);
     const dots = createFireflies(pairs, stationTexture, riderStep);
@@ -107,6 +107,7 @@ async function init() {
   }
   let columnClock = 1;
   function setView(view) { state.view = view; }
+  function setBorough(id, on) { if (on) state.off.delete(id); else state.off.add(id); }
 
   const ease = (k) => k * k * (3 - 2 * k);
   const step = (v, dt, time) => Math.min(1, v + dt / Math.max(time, 0.001));
@@ -128,6 +129,14 @@ async function init() {
       viewMix = goal > viewMix ? Math.min(1, viewMix + d) : Math.max(0, viewMix - d);
       dirty = true;
     }
+    const classOn = SHARED.uClassOn.value;
+    CONFIG.fireflies.classes.forEach((c, i) => {
+      const to = state.off.has(c.id) ? 0 : 1;
+      if (classOn[i] === to) return;
+      const d = dt / Math.max(CONFIG.boroughFade, 0.001);
+      classOn[i] = to ? Math.min(1, classOn[i] + d) : Math.max(0, classOn[i] - d);
+      dirty = true;
+    });
     const k = ease(viewMix);
     for (const h of hours) h.arcs.fade.value = h.dots.fade.value = h.level * (1 - k);
     columns.grow.value = k;

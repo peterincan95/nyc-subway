@@ -22,6 +22,10 @@ export const STRINGS = {
     Q: 'Queens',
     Bx: 'Bronx',
   },
+  overview: {
+    title: 'All stations',
+    stations: 'Top stations',
+  },
   station: {
     riders: 'Riders',
     destinations: 'Top destinations',

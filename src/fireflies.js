@@ -135,6 +135,7 @@ export function createFireflies(pairs, stationTexture, riderStep) {
     vertexShader: /* glsl */ `
       uniform float uTime, uSize, uSpeed, uEndFade, uPerspective, uLength, uPixelRatio, uZoomDistance;
       uniform float uAlong[${STEPS + 1}];
+      uniform float uClassOn[8];
       attribute vec4 dot4;
       varying float vLight;
       varying float vClass;
@@ -143,6 +144,8 @@ export function createFireflies(pairs, stationTexture, riderStep) {
         // dot4: from, to, where it starts (0–1), variation (0–1)
         vec2 a = stationAt(dot4.x), b = stationAt(dot4.y);
         vClass = stationClass(dot4.y);
+        float on = uClassOn[int(vClass + 0.5)];
+        if (on <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0; return; }
         float len = max(distance(a, b) * uLength, 1.0);
         float s = fract(dot4.z / 65535.0 + uTime * uSpeed / len);
         float k = s * ${STEPS}.0;
@@ -154,7 +157,7 @@ export function createFireflies(pairs, stationTexture, riderStep) {
         float size = uSize * uPixelRatio * depth * mix(0.8, 1.2, dot4.w / 65535.0);
         // Too small to draw at its size: draw it dimmer instead, so it doesn't flicker
         float shown = max(size, 2.0);
-        vLight = ends * (size * size) / (shown * shown);
+        vLight = on * ends * (size * size) / (shown * shown);
         gl_PointSize = shown;
       }`,
     fragmentShader: /* glsl */ `

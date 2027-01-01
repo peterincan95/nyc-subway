@@ -63,6 +63,20 @@ export const CONFIG = {
   land: { color: '#1a2029', opacity: 1 },
   coast: { color: '#43505f', opacity: 0.9, width: 1 },
 
+  // Route bullets, by the routes that share a colour (the MTA's: data.ny.gov/d/3uhz-sej2). Letters go black on light colours
+  routeColors: {
+    123: '#d82233',
+    456: '#009952',
+    7: '#9a38a1',
+    ACE: '#0062cf',
+    BDFM: '#eb6800',
+    G: '#799534',
+    JZ: '#8e5c33',
+    L: '#7c858c',
+    NQRW: '#f6bc26',
+    S: '#7c858c',
+  },
+
   // Distance haze
   fogAmount: 0.2,              // haze × zoom distance, so it looks the same at every zoom
   edgeFadeStart: 62000,        // m from the city centre where the map starts to fade out
@@ -71,6 +85,7 @@ export const CONFIG = {
   // Animation
   hourFade: 0.7,               // s to change from one hour to the next
   viewFade: 0.7,               // s to change between the two views
+  boroughFade: 0.3,            // s for a borough switched on or off in the legend
 
   // Camera
   tiltMax: 62,                 // degrees off vertical when zoomed in (tilt follows zoom)

@@ -1,8 +1,10 @@
-// The selected station's panel: riders in the hour, and its busiest destinations and origins
+// The panel on the right: the selected station's riders in the hour and its busiest destinations
+// and origins, or with none selected the whole network's riders and busiest stations
+import { Color } from 'three';
 import { CONFIG } from './config.js';
 import { STRINGS } from './strings.js';
 
-const TOP = 5;
+const TOP = 5, TOP_STATIONS = 10;
 
 const el = (tag, className, ...children) => {
   const e = document.createElement(tag);
@@ -10,8 +12,17 @@ const el = (tag, className, ...children) => {
   e.append(...children);
   return e;
 };
+function routeBullet(route) {
+  const bullet = el('span', 'route', route);
+  const key = Object.keys(CONFIG.routeColors).find((k) => k.includes(route));
+  const color = key ? CONFIG.routeColors[key] : '#7c858c';
+  const { r, g, b } = new Color(color);      // linear
+  bullet.style.background = color;
+  bullet.style.color = 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.5 ? '#000' : '#fff';
+  return bullet;
+}
 /** A station's name and its routes, which tell apart the stations that share a name */
-export const stationLabel = (s) => [el('span', 'name', s.name), el('span', 'routes', s.routes.join(' '))];
+export const stationLabel = (s) => [el('span', 'name', s.name), el('span', 'routes', ...s.routes.map(routeBullet))];
 const riders = (n) => (n > 0 && n < 1 ? STRINGS.station.underOne : Math.round(n).toLocaleString('en-US'));
 
 /** The busiest stations trips go to, and come from, for station i: [{ i, riders }] each */
@@ -27,6 +38,12 @@ export function topConnections(pairs, riderStep, i, n = TOP) {
   }
   const top = (list) => list.sort((x, y) => y.riders - x.riders).slice(0, n);
   return { destinations: top(to), origins: top(from) };
+}
+
+/** The stations with the most departures and arrivals: [{ i, riders }] */
+export function topStations(totals, n = TOP_STATIONS) {
+  return Array.from({ length: totals.length / 2 }, (_, i) => ({ i, riders: totals[i * 2] + totals[i * 2 + 1] }))
+    .filter((s) => s.riders > 0).sort((x, y) => y.riders - x.riders).slice(0, n);
 }
 
 export function createStationPanel({ stations, riderStep, onSelect }) {
@@ -47,17 +64,30 @@ export function createStationPanel({ stations, riderStep, onSelect }) {
     return el('section', '', el('h3', '', title), items.length ? el('ol', '', ...items) : el('p', 'none', STRINGS.station.none));
   }
 
+  const stat = (label, n, className = '') => el('div', className, el('dt', '', label), el('dd', '', riders(n)));
+
   function render() {
     panel.hidden = !shown;
     if (!shown) return;
     const { i, hourText, totals, pairs } = shown;
-    const s = stations[i], T = STRINGS.station;
+    const T = STRINGS.station;
+    panel.classList.toggle('overview', i < 0);
+    if (i < 0) {
+      let trips = 0;                         // each has one departure
+      for (let k = 0; k < totals.length; k += 2) trips += totals[k];
+      panel.replaceChildren(
+        el('header', '', el('h2', '', STRINGS.overview.title)),
+        el('dl', '', stat(`${T.riders}, ${hourText}`, trips, 'total')),
+        list(STRINGS.overview.stations, topStations(totals)),
+      );
+      return;
+    }
+    const s = stations[i];
     const { destinations, origins } = topConnections(pairs, riderStep, i);
     const close = el('button', 'close', '×');
     close.type = 'button';
     close.setAttribute('aria-label', T.close);
     close.addEventListener('click', () => onSelect(-1));
-    const stat = (label, n, className = '') => el('div', className, el('dt', '', label), el('dd', '', riders(n)));
     panel.replaceChildren(
       el('header', '', el('h2', '', ...stationLabel(s)), close),
       el('dl', '',
@@ -70,9 +100,9 @@ export function createStationPanel({ stations, riderStep, onSelect }) {
   }
 
   return {
-    /** data: { i, hourText, totals, pairs } or null to close */
+    /** data: { i, hourText, totals, pairs }; i is -1 for the overview */
     show(data) {
-      if (data && shown?.i !== data.i) panel.scrollTop = 0;
+      if (shown?.i !== data.i) panel.scrollTop = 0;
       shown = data;
       render();
     },
