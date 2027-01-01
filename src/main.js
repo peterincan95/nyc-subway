@@ -12,6 +12,7 @@ import { createBasemap } from './basemap.js';
 import { createBuildings } from './buildings.js';
 import { GROUND, loadGroundMaps } from './groundMaps.js';
 import { LIGHT, refreshLight } from './lighting.js';
+import { SHADOW, createShadows } from './shadows.js';
 import { updateDof } from './depthOfField.js';
 import { createArcs } from './arcs.js';
 import { createFireflies, refreshFireflyLook, updateFireflies, fireflyLook, showClass } from './fireflies.js';
@@ -49,7 +50,8 @@ async function init() {
   const live = new THREE.Scene();
   live.add(still.quad);
   const basemap = createBasemap(data.land, data.coast);
-  const buildings = createBuildings(() => { dirty = true; });
+  const shadows = createShadows(renderer);
+  const buildings = createBuildings(() => { dirty = true; }, shadows);
   still.scene.add(basemap.water, basemap.land, basemap.coast, buildings.group);
   const columns = createColumns(stations, maxStationRiders);
   still.scene.add(columns.group);
@@ -221,7 +223,13 @@ async function init() {
     if (dirty || smoothing) {
       if (drewStill) tuneBudget(timer.getDelta());
       for (const h of hours) h.arcs.sample(budget / hours.length, smoothing ? still.samples : 0);
-      if (!smoothing) buildings.update(camera);
+      if (!smoothing) {
+        GROUND.uEye.value.copy(camera.position);
+        shadows.update(camera, rig.distance, LIGHT.uSunDir.value);
+        buildings.update(camera);
+        if (buildings.group.visible) shadows.render(); else SHADOW.uShadowOn.value.set(0, 0);
+      }
+      SHADOW.uShadowTurn.value = smoothing ? still.samples : 0;
       still.render(camera, smoothing);
       stats.still++;
       drewStill = true;
@@ -244,7 +252,7 @@ async function init() {
 
   // ---------- Dev editor (dev server only; not in builds) ----------
   if (import.meta.env.DEV) {
-    window.__viz = { shown, select, buildings, basemap, CONFIG, renderer, rig, camera, state, stats, frame, still, live, refresh, data, get hours() { return hours; } };
+    window.__viz = { shown, select, shadows, buildings, basemap, CONFIG, renderer, rig, camera, state, stats, frame, still, live, refresh, data, get hours() { return hours; } };
     const { registerEditor } = await import('./devEditor.js');
     registerEditor({
       refresh, rig, camera, canvas, columns, state, stats, renderer, shown,

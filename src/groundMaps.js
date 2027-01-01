@@ -25,6 +25,7 @@ export const GROUND = {
   uTerrain: SHARED.uTerrain,                             // vertical exaggeration
   uTallScale: { value: 1 },                              // of the buildings
   uRise: { value: new THREE.Vector2(1, 2) },             // px tall at which a building starts to rise, and stands full height
+  uEye: { value: new THREE.Vector3() },                  // the camera (the shadow maps are drawn from the sun)
   uMppPer: { value: 1 },                                 // m per CSS px, per m of distance from the camera
 };
 
@@ -58,7 +59,8 @@ export async function loadGroundMaps(onLoad) {
 export const RISE_GLSL = /* glsl */ `
   uniform vec2 uRise;
   uniform float uMppPer, uTallScale;
+  uniform vec3 uEye;
   float rise(float height, vec3 world) {
-    float px = height * uTallScale / (uMppPer * distance(cameraPosition, world));
+    float px = height * uTallScale / (uMppPer * distance(uEye, world));
     return smoothstep(uRise.x, uRise.y, px);
   }`;

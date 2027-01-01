@@ -93,6 +93,10 @@ export const CONFIG = {
     groundColor: '#2a3036',    // light from below, on walls
     skyIntensity: 0.8,
     aoIntensity: 1.35,         // how dark streets get between buildings
+    shadows: true,             // buildings cast shadows
+    shadowStrength: 1,         // 0–1, how much of the sun they keep out
+    shadowSoftness: 3,         // m, blur of their edges
+    shadowSize: 2048,          // px, each of the two shadow maps: higher = sharper, slower
   },
 
   // Tilt-shift depth of field: sharp around the screen's centre. Grows with the camera's tilt

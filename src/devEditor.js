@@ -29,6 +29,9 @@ export function registerEditor({ refresh, rig, camera, canvas, columns, state, s
       'CONFIG.light.sunIntensity': { min: 0, max: 4, step: 0.05 },
       'CONFIG.light.skyIntensity': { min: 0, max: 4, step: 0.05 },
       'CONFIG.light.aoIntensity': { min: 0, max: 4, step: 0.05 },
+      'CONFIG.light.shadowStrength': { min: 0, max: 1, step: 0.05 },
+      'CONFIG.light.shadowSoftness': { min: 0, max: 30, step: 0.5, unit: 'm' },
+      'CONFIG.light.shadowSize': { type: 'select', options: [1024, 2048, 4096] },
       'CONFIG.dof.strength': { min: 0, max: 15, step: 0.1 },
       'CONFIG.dof.maxBlur': { min: 0, max: 0.04, step: 0.001 },
       'CONFIG.dof.sharpRange': { min: 0, max: 1, step: 0.01 },
@@ -140,7 +143,7 @@ export function registerEditor({ refresh, rig, camera, canvas, columns, state, s
         'Arcs per frame': Math.round(stats.budget()),
         Fireflies: fireflies,
         Buildings: buildings.stats.shown,
-        'Building tiles': `${buildings.stats.tiles} drawn, ${buildings.stats.loaded} loaded`,
+        'Building tiles': `${buildings.stats.tiles} drawn, ${buildings.stats.casting} casting shadows, ${buildings.stats.loaded} loaded`,
         'Still layers redrawn': `${stats.still} of ${stats.frames} frames`,
         'Geometries, textures': `${renderer.info.memory.geometries}, ${renderer.info.memory.textures}`,
       };

@@ -3,8 +3,10 @@
 // 1 on both leaves a flat surface facing the light at its own colour.
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
+import { SHADOW, SHADOW_GLSL } from './shadows.js';
 
 export const LIGHT = {
+  ...SHADOW,
   uSunDir: { value: new THREE.Vector3(0, 1, 0) },      // towards the sun
   uSunLight: { value: new THREE.Color() },             // colour x brightness, linear
   uSkyLight: { value: new THREE.Color() },
@@ -27,11 +29,11 @@ export function refreshLight() {
 export const LIGHT_GLSL = /* glsl */ `
   uniform vec3 uSunDir, uSunLight, uSkyLight, uGroundLight, uHaze;
   uniform float uAO;
-  // sky: how much of the sky the point sees, 0-1. The sun is dimmed with it, in place of cast shadows
-  vec3 lit(vec3 albedo, vec3 n, float sky) {
-    float open = pow(clamp(sky, 0.0, 1.0), uAO);
-    vec3 light = mix(uGroundLight, uSkyLight, 0.5 * n.y + 0.5) * open + uSunLight * (max(dot(n, uSunDir), 0.0) * open);
-    return albedo * light;
+  ${SHADOW_GLSL}
+  float openness(float sky) { return pow(clamp(sky, 0.0, 1.0), uAO); }
+  // sky: how much of the sky the point sees, 0-1; sun: how much of the sun reaches it
+  vec3 lit(vec3 albedo, vec3 n, float sky, float sun) {
+    return albedo * (mix(uGroundLight, uSkyLight, 0.5 * n.y + 0.5) * openness(sky) + uSunLight * (max(dot(n, uSunDir), 0.0) * sun));
   }`;
 
 /** How much of a point shows through the haze: less with distance, none at the edge of the map */

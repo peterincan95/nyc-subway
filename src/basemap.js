@@ -79,7 +79,8 @@ export function createBasemap(landBuffer, coastBuffer) {
       // Buildings not drawn here, or not fully risen yet
       float tall = texture2D(uTall, uv).r;
       tall *= tall * uMaxTall;
-      float flat_ = city * uBuildings * (1.0 - rise(tall, vWorld));
+      float risen = rise(tall, vWorld);
+      float flat_ = city * uBuildings * (1.0 - risen);
       float cover = texture2D(uCover, uv).r * flat_;
       if (flat_ > 0.0 && uRelief > 0.0) {
         // Their mass as a soft relief, for the sun: slopes over a pixel or a texel, the larger
@@ -88,7 +89,10 @@ export function createBasemap(landBuffer, coastBuffer) {
         s += vec2(mass(uv + dx.xy) - mass(uv - dx.xy), mass(uv + dx.yx) - mass(uv - dx.yx)) / (2.0 * step_ * uCityBox.z) * uRelief * flat_;
       }
       vec3 n = normalize(vec3(-s.x, 1.0, -s.y));
-      return mix(lit(color, n, sky), lit(uBuilding, n, 1.0), cover);
+      // Open ground has no buildings of its own, but their shadows still reach it
+      if (texture2D(uCover, uv).r < 0.02) risen = rise(12.0, vWorld);
+      float sun = sunReach(vWorld, vec3(0.0, 1.0, 0.0), openness(sky), city * uBuildings * risen);
+      return mix(lit(color, n, sky, sun), lit(uBuilding, n, 1.0, 1.0), cover);
     }`);
   const waterLook = { uRoughness: { value: 0.3 }, uGlint: { value: 1 }, uSheen: { value: 0.4 } };
   const waterMesh = surface(waterGeometry, waterLook, /* glsl */ `
@@ -102,7 +106,8 @@ export function createBasemap(landBuffer, coastBuffer) {
       float d = a2 / (3.14159 * q * q);
       float vis = 0.5 / max(nl * sqrt(nv * nv * (1.0 - a2) + a2) + nv * sqrt(nl * nl * (1.0 - a2) + a2), 1e-4);
       float f = 0.02 + 0.98 * pow(1.0 - max(dot(v, h), 0.0), 5.0), fresnel = 0.02 + 0.98 * pow(1.0 - nv, 5.0);
-      return lit(color, n, 1.0) + uSunLight * (d * vis * f * nl * uGlint) + uSkyLight * (fresnel * uSheen);
+      float sun = sunReach(vWorld, n, 1.0, 1.0);
+      return lit(color, n, 1.0, sun) + uSunLight * (d * vis * f * nl * uGlint * sun) + uSkyLight * (fresnel * uSheen);
     }`, 0.003);           // behind the land: much of the shore is at the water's own height, and the two would flicker
   const coastMesh = (stroke) => new THREE.Mesh(coastGeometry, new THREE.ShaderMaterial({
     transparent: true,

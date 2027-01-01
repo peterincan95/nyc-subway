@@ -27,12 +27,14 @@ const VERTEX = /* glsl */ `
   varying vec3 vWorld;
   varying vec3 vNormal;
   varying float vSky;
+  varying float vRisen;
   ${RISE_GLSL}
   void main() {
     vec3 p = (modelMatrix * vec4(a.x, 0.0, a.y, 1.0)).xyz;
     float height = a.z * 0.1, ground = a.w * 0.1 * uTerrain;
     p.y = ground;
     float up = rise(height, p);
+    vRisen = up;
     #ifdef WALLS
       if (height <= 0.0 || up <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
       vec3 q = (modelMatrix * vec4(b.x, 0.0, b.y, 1.0)).xyz;
@@ -58,6 +60,7 @@ const FRAGMENT = /* glsl */ `
   varying vec3 vWorld;
   varying vec3 vNormal;
   varying float vSky;
+  varying float vRisen;
   uniform float uMpp;
   ${LIGHT_GLSL}
   ${FADE_GLSL}
@@ -72,10 +75,10 @@ const FRAGMENT = /* glsl */ `
     #else
       vec3 base = uFillColor[0].rgb;
     #endif
-    gl_FragColor = vec4(mix(uHaze, lit(base, vNormal, vSky), fadeAt(vWorld)), 1.0);
+    gl_FragColor = vec4(mix(uHaze, lit(base, vNormal, vSky, sunReach(vWorld, vNormal, openness(vSky), vRisen)), fadeAt(vWorld)), 1.0);
   }`;
 
-export function createBuildings(onLoad) {
+export function createBuildings(onLoad, shadows) {
   const group = new THREE.Group();
   const make = (defines) => new THREE.ShaderMaterial({
     defines,
@@ -86,11 +89,16 @@ export function createBuildings(onLoad) {
     fragmentShader: FRAGMENT,
   });
   const walls = make({ WALLS: 1 }), roofs = make({});
+  const cast = (defines) => new THREE.ShaderMaterial({
+    defines, uniforms: { ...SHARED, ...GROUND }, vertexShader: VERTEX, fragmentShader: 'void main() {}', colorWrite: false,
+    side: defines.WALLS ? THREE.FrontSide : THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
+  });
+  const wallCast = cast({ WALLS: 1 }), roofCast = cast({});
   const quad = { position: new THREE.BufferAttribute(new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), 2), index: new THREE.BufferAttribute(new Uint16Array([0, 2, 1, 0, 3, 2]), 1) };
 
   const tiles = new Map();        // "level/x_z" -> tile
   let roots = [], tick = 0, unit = [1, 1, 1], size = [1, 1, 1];
-  const stats = { shown: 0, tiles: 0, loaded: 0 };
+  const stats = { casting: 0, shown: 0, tiles: 0, loaded: 0 };
 
   // ---------- Loading ----------
   const workers = Array.from({ length: WORKERS }, () => Object.assign(
@@ -118,14 +126,15 @@ export function createBuildings(onLoad) {
     roof.setAttribute('a', new THREE.BufferAttribute(points, 4));
     roof.setIndex(new THREE.BufferAttribute(index, 1));
     t.meshes = [new THREE.Mesh(wall, walls), new THREE.Mesh(roof, roofs)];
-    for (const m of t.meshes) {
+    t.casts = [new THREE.Mesh(wall, wallCast), new THREE.Mesh(roof, roofCast)];
+    for (const m of [...t.meshes, ...t.casts]) {
       m.geometry.boundingSphere = EVERYWHERE;
       m.frustumCulled = false;
       m.renderOrder = 3;
       m.matrixAutoUpdate = false;
       m.matrix.makeScale(unit[t.level], 1, unit[t.level]).setPosition((t.x + 0.5) * size[t.level], 0, (t.z + 0.5) * size[t.level]);
       m.visible = false;
-      group.add(m);
+      (t.casts.includes(m) ? shadows.scene : group).add(m);
     }
     Object.assign(t, { state: 'ready', heights, wallEnd, roofEnd });
     stats.loaded++;
@@ -133,13 +142,14 @@ export function createBuildings(onLoad) {
     onLoad();
   }
   function drop(t) {
+    shadows.scene.remove(...t.casts);
     for (const m of t.meshes) {
       group.remove(m);
       m.geometry.deleteAttribute('position');       // shared between tiles
       if (m.geometry.index === quad.index) m.geometry.setIndex(null);
       m.geometry.dispose();
     }
-    Object.assign(t, { state: 'none', meshes: null, heights: null, wallEnd: null, roofEnd: null });
+    Object.assign(t, { state: 'none', meshes: null, casts: null, heights: null, wallEnd: null, roofEnd: null });
     stats.loaded--;
   }
 
@@ -161,7 +171,7 @@ export function createBuildings(onLoad) {
 
   // ---------- Choosing what to draw ----------
   const frustum = new THREE.Frustum(), m = new THREE.Matrix4(), box = new THREE.Box3();
-  function show(t, near) {
+  function show(t, near, seen, casts) {
     // The first ones, tall enough to have begun to rise here
     const least = (GROUND.uRise.value.x * near * GROUND.uMppPer.value * 10) / Math.max(CONFIG.buildings.heightScale, 0.01);
     let lo = 0, hi = t.heights.length;
@@ -169,16 +179,20 @@ export function createBuildings(onLoad) {
     t.used = tick;
     if (!lo) return;
     const [wall, roof] = t.meshes;
-    wall.visible = roof.visible = true;
+    wall.visible = roof.visible = seen;
+    for (const c of t.casts) { c.visible = casts > 0; c.layers.mask = casts << 1; }
     wall.geometry.instanceCount = t.wallEnd[lo - 1] - 1;       // the last point only ends a wall
     roof.geometry.setDrawRange(0, t.roofEnd[lo - 1]);
+    if (casts) stats.casting++;
+    if (!seen) return;
     stats.shown += lo;
     stats.tiles++;
   }
   function visit(t, camera) {
     box.copy(t.box);
     box.max.y = t.top * Math.max(CONFIG.buildings.heightScale, CONFIG.land.exaggeration, 1);
-    if (!frustum.intersectsBox(box)) return;
+    const seen = frustum.intersectsBox(box), casts = shadows.catches(box, frustum, LIGHT.uSunDir.value);
+    if (!seen && !casts) return;
     const near = Math.max(box.distanceToPoint(camera.position), camera.near);
     const finer = t.children.length && LEFT_OUT[t.level] * CONFIG.buildings.detail > near * GROUND.uMppPer.value;
     if (finer) {
@@ -188,7 +202,7 @@ export function createBuildings(onLoad) {
         return;
       }
     }
-    if (t.state === 'ready') show(t, near);
+    if (t.state === 'ready') show(t, near, seen, casts);
     else if (t.state === 'none') wanted.push(Object.assign(t, { near }));
   }
 
@@ -199,9 +213,9 @@ export function createBuildings(onLoad) {
     update(camera) {
       if (!roots.length) return;
       tick++;
-      stats.shown = stats.tiles = 0;
+      stats.shown = stats.tiles = stats.casting = 0;
       wanted = [];
-      for (const t of tiles.values()) if (t.meshes) for (const mesh of t.meshes) mesh.visible = false;
+      for (const t of tiles.values()) if (t.meshes) for (const mesh of [...t.meshes, ...t.casts]) mesh.visible = false;
       frustum.setFromProjectionMatrix(m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
       for (const t of roots) visit(t, camera);
       for (const t of roots) if (t.state === 'none' && !wanted.includes(t)) wanted.push(Object.assign(t, { near: 1e9 }));
