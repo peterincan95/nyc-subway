@@ -1,0 +1,44 @@
+// Loads the prepared data (scripts/). An hour's file is fetched when first needed and the last
+// few are kept, so a longer period only adds files, not memory.
+import { CONFIG } from './config.js';
+
+const KEEP = 8;
+
+async function get(file) {
+  const r = await fetch(CONFIG.dataPath + file);
+  if (!r.ok) throw new Error(`${file}: ${r.status}`);
+  return r;
+}
+
+export async function loadData() {
+  const [meta, totals, land, coast] = await Promise.all([
+    get('stations.json').then((r) => r.json()),
+    get('totals.bin').then((r) => r.arrayBuffer()),
+    get('land.bin').then((r) => r.arrayBuffer()),
+    get('coast.bin').then((r) => r.arrayBuffer()),
+  ]);
+  const totalsArray = new Float32Array(totals);
+  const perHour = meta.stations.length * 2;
+  const cache = new Map();
+
+  /** The hour's pairs, Uint16 x 4 each: station a, station b, riders a to b, riders b to a */
+  function pairs(day, hour) {
+    const key = `${meta.days[day].id}/${String(hour).padStart(2, '0')}`;
+    let p = cache.get(key);
+    if (p) cache.delete(key);          // put back last: the oldest are dropped first
+    else {
+      p = get(`od/${key}.bin`).then((r) => r.arrayBuffer()).then((b) => new Uint16Array(b));
+      p.catch(() => cache.delete(key));
+    }
+    cache.set(key, p);
+    if (cache.size > KEEP) cache.delete(cache.keys().next().value);
+    return p;
+  }
+
+  return {
+    meta, land, coast, pairs,
+    preload(day, hour) { if (hour >= 0 && hour < 24) pairs(day, hour).catch(() => {}); },
+    /** [departures, arrivals] per station */
+    totals: (day, hour) => totalsArray.subarray((day * 24 + hour) * perHour, (day * 24 + hour + 1) * perHour),
+  };
+}

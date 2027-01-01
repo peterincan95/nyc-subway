@@ -1,0 +1,10 @@
+# Source data stays local (the OD CSV alone is 350 MB). See the README to rebuild public/data.
+/data/
+/inspo/
+
+node_modules/
+dist/
+.venv/
+__pycache__/
+*.log
+.DS_Store

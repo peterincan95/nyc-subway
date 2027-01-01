@@ -1,0 +1,211 @@
+import * as THREE from 'three';
+import '@fontsource/roboto/400.css';
+import '@fontsource/roboto/500.css';
+import './style.css';
+import { CONFIG } from './config.js';
+import { STRINGS } from './strings.js';
+import { registerEffects } from './effects.js';
+import { EFFECTS } from './symbol-effects.js';
+import { loadData } from './data.js';
+import { SHARED } from './symbolDraw.js';
+import { createBasemap } from './basemap.js';
+import { createArcs } from './arcs.js';
+import { createFireflies, refreshFireflyLook, updateFireflies, fireflyLook } from './fireflies.js';
+import { createColumns } from './columns.js';
+import { createStaticPass } from './staticPass.js';
+import { createCameraRig } from './camera.js';
+import { createControls } from './controls.js';
+
+registerEffects(EFFECTS);
+const loading = document.getElementById('loading');
+const FOV = 40;
+const DAY = 0;                       // index in meta.days; one day for now
+
+async function init() {
+  const state = { hour: CONFIG.startHour, view: CONFIG.startView };
+  const controls = createControls({ ...state, onHour: setHour, onView: setView });
+  controls.refresh();
+  const data = await loadData();
+  const { stations, riderStep, maxStationRiders } = data.meta;
+
+  // ---------- Renderer ----------
+  const canvas = document.getElementById('scene');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+  renderer.info.autoReset = false;
+  const camera = new THREE.PerspectiveCamera(FOV, 1, 10, 1e6);
+  const rig = createCameraRig(camera, canvas);
+
+  // ---------- Content: what only changes with the view, and the fireflies drawn every frame ----------
+  const still = createStaticPass(renderer);
+  const live = new THREE.Scene();
+  live.add(still.quad);
+  const basemap = createBasemap(data.land, data.coast);
+  still.scene.add(basemap.water, basemap.land, basemap.coast);
+  const columns = createColumns(stations, maxStationRiders);
+  still.scene.add(columns.group);
+  const arcsGroup = new THREE.Group(), dotsGroup = new THREE.Group();   // the hours showing: at most two, while they change over
+  still.scene.add(arcsGroup);
+  live.add(dotsGroup);
+
+  const stationData = new Float32Array(stations.length * 4);
+  stations.forEach((s, i) => stationData.set([s.x, s.z], i * 4));
+  const stationTexture = new THREE.DataTexture(stationData, stations.length, 1, THREE.RGBAFormat, THREE.FloatType);
+  stationTexture.needsUpdate = true;
+
+  // ---------- Hour and view ----------
+  let dirty = true;                  // the still layers need drawing again
+  let hours = [];                    // { arcs, dots, from, to } , the newest last
+  let hourClock = 1;                 // 0–1 through the change of hour
+  let viewMix = state.view === 'stations' ? 1 : 0;   // 0 connections, 1 stations
+  const drop = (h) => { h.arcs.dispose(); h.dots.dispose(); };
+
+  async function setHour(hour) {
+    state.hour = hour;
+    columns.setValues(data.totals(DAY, hour));
+    columnClock = 0;
+    const pairs = await data.pairs(DAY, hour);
+    if (state.hour !== hour) return;              // stepped on while loading
+    const arcs = createArcs(pairs, stationTexture, riderStep);
+    const dots = createFireflies(pairs, stationTexture, riderStep);
+    arcs.refresh();
+    dots.refresh();
+    arcsGroup.add(arcs.group);
+    dotsGroup.add(dots.points);
+    // Keep only the hour that shows most, and fade it out from where it is
+    hours.sort((a, b) => a.level - b.level);
+    while (hours.length > 1) drop(hours.shift());
+    for (const h of hours) { h.from = h.level; h.to = 0; }
+    hours.push({ arcs, dots, from: 0, to: 1, level: 0 });
+    hourClock = 0;
+    data.preload(DAY, hour + 1);
+    data.preload(DAY, hour - 1);
+  }
+  let columnClock = 1;
+  function setView(view) { state.view = view; }
+
+  const ease = (k) => k * k * (3 - 2 * k);
+  const step = (v, dt, time) => Math.min(1, v + dt / Math.max(time, 0.001));
+  function animate(dt) {
+    if (hourClock < 1) {
+      hourClock = step(hourClock, dt, CONFIG.hourFade);
+      for (const h of hours) h.level = h.from + (h.to - h.from) * ease(hourClock);
+      if (hourClock === 1) { hours.filter((h) => h.to === 0).forEach(drop); hours = hours.filter((h) => h.to > 0); }
+      dirty = true;
+    }
+    if (columnClock < 1) {
+      columnClock = step(columnClock, dt, CONFIG.hourFade);
+      columns.mix.value = ease(columnClock);
+      dirty = true;
+    }
+    const goal = state.view === 'stations' ? 1 : 0;
+    if (viewMix !== goal) {
+      const d = dt / Math.max(CONFIG.viewFade, 0.001);
+      viewMix = goal > viewMix ? Math.min(1, viewMix + d) : Math.max(0, viewMix - d);
+      dirty = true;
+    }
+    const k = ease(viewMix);
+    for (const h of hours) h.arcs.fade.value = h.dots.fade.value = h.level * (1 - k);
+    columns.grow.value = k;
+    arcsGroup.visible = shown.arcs && k < 1;
+    dotsGroup.visible = shown.fireflies && k < 1;
+    columns.group.visible = shown.stations && k > 0;
+  }
+
+  // ---------- Settings (also run by the dev editor after each change) ----------
+  const shown = { arcs: true, fireflies: true, stations: true };   // the editor's eye buttons
+  function refresh() {
+    renderer.setClearColor(CONFIG.water.color);
+    SHARED.uFog.value = CONFIG.fogAmount;
+    SHARED.uEdgeFade.value.set(CONFIG.edgeFadeStart, Math.max(CONFIG.edgeFadeEnd, CONFIG.edgeFadeStart + 1));
+    SHARED.uArcHeight.value = CONFIG.arcs.height;
+    basemap.refresh();
+    columns.refresh();
+    refreshFireflyLook();
+    for (const h of hours) { h.arcs.refresh(); h.dots.refresh(); }
+    controls.refresh();
+    resize();
+    dirty = true;
+  }
+  function resize() {
+    const w = Math.max(1, canvas.clientWidth), h = Math.max(1, canvas.clientHeight);
+    const pr = Math.min(window.devicePixelRatio, CONFIG.maxPixelRatio);
+    if (renderer.getPixelRatio() !== pr) renderer.setPixelRatio(pr);
+    const size = renderer.getSize(new THREE.Vector2());
+    if (size.x !== w || size.y !== h) renderer.setSize(w, h, false);
+    still.setSize(canvas.width, canvas.height);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    SHARED.uViewport.value.set(w, h);
+    fireflyLook.uPixelRatio.value = pr;
+    dirty = true;
+  }
+
+  // ---------- Loop ----------
+  // Arcs drawn per frame: as many as keep the frame rate up on this computer
+  let budget = CONFIG.arcBudget, ceiling = Infinity, drewStill = false;
+  function tuneBudget(dt) {
+    if (dt > 0.1) return;                       // a pause, not a slow frame
+    if (dt > 0.024) { budget = Math.max(CONFIG.arcBudgetMin, budget * 0.9); ceiling = budget; }
+    else if (dt < 0.0175) { ceiling *= 1.001; budget = Math.min(ceiling, 60000, budget * 1.02); }
+  }
+  const lastView = new THREE.Matrix4(), view = new THREE.Matrix4();
+  const stats = { still: 0, frames: 0, cpu: 0, calls: 0, triangles: 0 };
+  stats.budget = () => budget;
+  const timer = new THREE.Timer();
+  timer.connect(document);
+  function frame(now) {
+    const start = performance.now();
+    timer.update(now);
+    const dt = Math.min(timer.getDelta(), 0.1);
+    rig.update(dt);
+    animate(dt);
+    camera.updateMatrixWorld();
+    view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    // (the camera's damping creeps on for seconds, far below anything visible)
+    if (view.elements.some((e, i) => Math.abs(e - lastView.elements[i]) > 1e-5 * Math.max(1, Math.abs(e)))) { lastView.copy(view); dirty = true; }
+    SHARED.uZoomDistance.value = rig.distance;
+    SHARED.uMpp.value = (2 * rig.distance * Math.tan(THREE.MathUtils.degToRad(FOV / 2))) / SHARED.uViewport.value.y;
+    updateFireflies(dt, rig.tiltAmount);
+    const smoothing = !dirty && still.samples < 1 + CONFIG.smoothFrames;
+    if (!dirty && !smoothing && !dotsGroup.visible) return;     // nothing has changed
+    renderer.info.reset();
+    if (dirty || smoothing) {
+      if (drewStill) tuneBudget(timer.getDelta());
+      for (const h of hours) h.arcs.sample(budget / hours.length, smoothing ? still.samples : 0);
+      still.render(camera, smoothing);
+      stats.still++;
+      drewStill = true;
+    } else drewStill = false;
+    dirty = false;
+    renderer.render(live, camera);
+    stats.frames++;
+    stats.calls = renderer.info.render.calls;
+    stats.triangles = renderer.info.render.triangles;
+    stats.cpu += (performance.now() - start - stats.cpu) * 0.1;
+  }
+
+  refresh();
+  new ResizeObserver(resize).observe(canvas);
+  await setHour(state.hour);
+  hourClock = columnClock = 1 - 1e-6;             // the first hour shows at once
+  renderer.setAnimationLoop(frame);
+  loading.hidden = true;
+
+  // ---------- Dev editor (dev server only; not in builds) ----------
+  if (import.meta.env.DEV) {
+    window.__viz = { CONFIG, renderer, rig, camera, state, stats, frame, still, live, refresh, data, get hours() { return hours; } };
+    const { registerEditor } = await import('./devEditor.js');
+    registerEditor({
+      refresh, rig, camera, canvas, columns, state, stats, renderer, shown,
+      redraw: () => { dirty = true; },
+      groups: basemap,
+      counts: () => ({ arcs: hours.at(-1)?.arcs.drawn ?? 0, fireflies: hours.at(-1)?.dots.count ?? 0 }),
+    });
+  }
+}
+
+init().catch((err) => {
+  console.error(err);
+  loading.hidden = false;
+  loading.textContent = STRINGS.loadError;
+});

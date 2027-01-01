@@ -1,0 +1,33 @@
+// All UI text. Read when shown, so the dev editor's edits appear on refresh().
+export const STRINGS = {
+  // Placeholder: lorem ipsum until the title is written
+  pageTitle: 'Lorem ipsum',
+  loading: 'Loading…',
+  loadError: 'Lorem ipsum dolor sit amet.',   // placeholder: the data couldn't be loaded
+  views: {
+    label: 'View',
+    connections: 'Connections',
+    stations: 'Stations',
+  },
+  hour: {
+    label: 'Hour',
+    previous: 'Previous hour',
+    next: 'Next hour',
+    am: '{hour} AM',
+    pm: '{hour} PM',
+  },
+  legend: {
+    departures: 'Departures',
+    arrivals: 'Arrivals',
+  },
+  credit: 'Data: MTA, © OpenStreetMap contributors',
+  // Layer names, shown in the dev editor
+  layers: {
+    arcs: 'Arcs',
+    fireflies: 'Fireflies',
+    stations: 'Station columns',
+    land: 'Land',
+    coast: 'Shoreline',
+    water: 'Water',
+  },
+};
