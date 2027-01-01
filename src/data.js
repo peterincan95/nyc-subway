@@ -4,8 +4,11 @@ import { CONFIG } from './config.js';
 
 const KEEP = 8;
 
+/** Where the data is: the published site's is on Cloudflare R2 (set in the deploy workflow) */
+export const DATA_URL = import.meta.env.VITE_DATA_URL || CONFIG.dataPath;
+
 async function get(file) {
-  const r = await fetch(CONFIG.dataPath + file);
+  const r = await fetch(DATA_URL + file);
   if (!r.ok) throw new Error(`${file}: ${r.status}`);
   return r;
 }
@@ -31,11 +34,12 @@ export function pairsOf(pairs, i) {
 }
 
 export async function loadData() {
-  const [meta, totals, land, coast] = await Promise.all([
+  const [meta, totals, land, coast, routes] = await Promise.all([
     get('stations.json').then((r) => r.json()),
     get('totals.bin').then((r) => r.arrayBuffer()),
     get('land.bin').then((r) => r.arrayBuffer()),
     get('coast.bin').then((r) => r.arrayBuffer()),
+    get('routes.bin').then((r) => r.arrayBuffer()),
   ]);
   const totalsArray = new Float32Array(totals);
   const perHour = meta.stations.length * 2;
@@ -59,7 +63,9 @@ export async function loadData() {
   const totalsOf = (day, hour) => totalsArray.subarray((day * 24 + hour) * perHour, (day * 24 + hour + 1) * perHour);
 
   return {
-    meta, land, coast, pairs,
+    meta, land, coast, routes, pairs,
+    /** What one step of an hour's pairs is worth, in riders */
+    riderStep: (day, hour) => meta.days[day].hours[hour].step,
     /** hour may be just before or after the day's: then it is the day next to it */
     preload(day, hour) {
       const t = day * 24 + hour;

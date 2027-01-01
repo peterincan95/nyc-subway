@@ -2,7 +2,7 @@
 export const STRINGS = {
   pageTitle: 'NYC Subway Traffic',
   loading: 'Loading…',
-  loadError: 'Lorem ipsum dolor sit amet.',   // placeholder: the data couldn't be loaded
+  loadError: 'Couldn’t load the map data. Try reloading the page.',
   views: {
     label: 'View',
     connections: 'Connections',
@@ -63,6 +63,8 @@ export const STRINGS = {
     stops: 'Station markers',
     buildings: 'Buildings',
     land: 'Land',
+    parks: 'Parks',
+    routes: 'Subway routes',
     coast: 'Shoreline',
     water: 'Water',
   },

@@ -9,6 +9,7 @@
 // first, so those not up yet aren't drawn at all.
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
+import { DATA_URL } from './data.js';
 import { SHARED, FILL_FRAGMENT, EVERYWHERE, fillsOf, fillUniforms } from './symbolDraw.js';
 import { LIGHT, LIGHT_GLSL, FADE_GLSL } from './lighting.js';
 import { GROUND, RISE_GLSL } from './groundMaps.js';
@@ -57,6 +58,10 @@ const VERTEX = /* glsl */ `
     #endif
     vWorld = p;
     gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+    #ifndef WALLS
+      // And behind everything: water sits a little further back than it is (basemap.js), so 30 m isn't enough to hide there
+      if (up <= 0.0) gl_Position.z = gl_Position.w * 0.99999;
+    #endif
   }`;
 const FRAGMENT = /* glsl */ `
   varying vec3 vWorld;
@@ -111,7 +116,7 @@ export function createBuildings(onLoad, shadows) {
       const t = wanted.shift();
       if (t.state !== 'none') continue;
       t.state = 'loading';
-      workers[loading++ % WORKERS].postMessage({ id: t.id, url: new URL(`${CONFIG.dataPath}buildings/${t.id}.bin`, document.baseURI).href });
+      workers[loading++ % WORKERS].postMessage({ id: t.id, url: new URL(`${DATA_URL}buildings/${t.id}.bin`, document.baseURI).href });
     }
   }
   function receive({ id, error, points, roofs: index, heights, wallEnd, roofEnd }) {
@@ -155,7 +160,7 @@ export function createBuildings(onLoad, shadows) {
     stats.loaded--;
   }
 
-  fetch(`${CONFIG.dataPath}buildings/index.json`).then((r) => r.json()).then((info) => {
+  fetch(`${DATA_URL}buildings/index.json`).then((r) => r.json()).then((info) => {
     unit = info.unit;
     size = info.tile;
     for (const [level, x, z, , , top, x0, z0, x1, z1] of info.tiles) {

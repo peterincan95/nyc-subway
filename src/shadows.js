@@ -1,4 +1,4 @@
-// Shadows the buildings cast in the sun: two depth maps seen from the sun, a sharp one for what is
+// Shadows the buildings and station columns cast in the sun: two depth maps seen from the sun, a sharp one for what is
 // near the camera and a wider one for the distance. Like the other still layers they are only
 // drawn again when the view changes, and the averaged frames (staticPass.js) soften their edges.
 //
@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { CONFIG } from './config.js';
 
 const REACH = [1.5, 4];            // how far each map reaches from the camera, x zoom distance
-const ABOVE = 3000;                // m towards the sun in which buildings are still caught
+const ABOVE = 3000;                // m towards the sun in which buildings are still caught (columns can need more)
 
 const emptyMap = () => {
   const t = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType);
@@ -25,6 +25,7 @@ export const SHADOW = {
   uShadowSize: { value: 1 },                           // texels
   uShadowOn: { value: new THREE.Vector2(0, 0) },       // strength of each map, 0 = not drawn
   uShadowSoft: { value: 1 },                           // m
+  uShadowTall: { value: 0 },                           // 0–1, strength of the columns' shadows, also where no building has risen
   uShadowTurn: { value: 0 },                           // turns the samples, another way in each averaged frame
 };
 
@@ -32,7 +33,7 @@ export const SHADOW_GLSL = /* glsl */ `
   uniform highp sampler2DShadow uShadowNear, uShadowFar;
   uniform mat4 uShadowMatrix[2];
   uniform vec2 uShadowTexel, uShadowOn;
-  uniform float uShadowSize, uShadowSoft, uShadowTurn;
+  uniform float uShadowSize, uShadowSoft, uShadowTurn, uShadowTall;
   float shadowMap(highp sampler2DShadow map, mat4 m, float texel, vec3 world, vec3 n, out float inside) {
     vec3 p = (m * vec4(world + n * texel * 1.5, 1.0)).xyz;
     vec2 edge = smoothstep(0.5, 0.46, abs(p.xy - 0.5));
@@ -48,11 +49,13 @@ export const SHADOW_GLSL = /* glsl */ `
   // The part of the sun's light that gets here. open: the same guessed from the sky seen; risen: 0-1,
   // how far the buildings around have risen
   float sunReach(vec3 world, vec3 n, float open, float risen) {
-    if (uShadowOn.x + uShadowOn.y <= 0.0 || risen <= 0.0) return open;
+    if (uShadowOn.x + uShadowOn.y <= 0.0 || risen + uShadowTall <= 0.0) return open;
     float in0 = 0.0, in1 = 0.0, s = open;
     if (uShadowOn.y > 0.0) { float far = shadowMap(uShadowFar, uShadowMatrix[1], uShadowTexel.y, world, n, in1); s = mix(s, far, in1); }
     if (uShadowOn.x > 0.0) { float near = shadowMap(uShadowNear, uShadowMatrix[0], uShadowTexel.x, world, n, in0); s = mix(s, near, in0); }
-    return mix(open, mix(1.0, s, max(uShadowOn.x, uShadowOn.y)), risen * max(in0, in1));
+    s = mix(1.0, s, max(uShadowOn.x, uShadowOn.y));
+    float inside = max(in0, in1);
+    return mix(open * mix(1.0, s, uShadowTall * inside), s, risen * inside);
   }`;
 
 export function createShadows(renderer) {
@@ -64,7 +67,7 @@ export function createShadows(renderer) {
   const used = [false, false];
   const swept = new THREE.Box3(), corner = new THREE.Vector3();
   suns.forEach((sun, i) => sun.layers.set(i + 1));   // a mesh says by its layers which maps it goes in
-  let made = 0;
+  let made = 0, above = ABOVE;
 
   /** Point a map at the ground in view up to some distance. Returns whether that is all of it */
   function aim(i, camera, reach, sunDir, size) {
@@ -80,7 +83,7 @@ export function createShadows(renderer) {
     for (const p of points) centre.addScaledVector(p, 0.25);
     // In steps, so the texels keep their size while the camera pans or turns
     const radius = 2 ** (Math.ceil(Math.log2(Math.max(...points.map((p) => p.distanceTo(centre)))) * 8) / 8);
-    const sun = suns[i], texel = (2 * radius) / size, far = radius + ABOVE;
+    const sun = suns[i], texel = (2 * radius) / size, far = radius + above;
     sun.up.set(0, Math.abs(sunDir.y) > 0.99 ? 0 : 1, Math.abs(sunDir.y) > 0.99 ? -1 : 0);
     sun.position.copy(sunDir);
     sun.lookAt(0, 0, 0);
@@ -118,7 +121,9 @@ export function createShadows(renderer) {
       }
       return near | (inside ? 0 : 2);
     },
-    update(camera, distance, sunDir) {
+    /** tallest: m, the highest thing that casts a shadow */
+    update(camera, distance, sunDir, tallest = 0) {
+      above = Math.max(ABOVE, Math.min(tallest / Math.max(sunDir.y, 0.05), 60000));
       const { shadows, shadowStrength, shadowSoftness, shadowSize } = CONFIG.light;
       used[0] = used[1] = shadows && shadowStrength > 0 && sunDir.y > 0.02;
       const size = used[0] ? Math.min(shadowSize, renderer.capabilities.maxTextureSize) : 1;
