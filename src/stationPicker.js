@@ -51,6 +51,7 @@ export function createStationPicker(canvas, { stations, camera, hitOther, marker
     if (!click || editing()) return;
     const { x, y } = at(e);
     onSelect(stationAt(x, y, e.pointerType === 'touch' ? REACH_TOUCH : REACH));
+    pointer = null;            // the map moves to the station: name none on the way, until the pointer moves
   });
   window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && selected >= 0 && !editing()) onSelect(-1); });
 

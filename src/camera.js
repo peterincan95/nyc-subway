@@ -181,6 +181,26 @@ export function createCameraRig(camera, domElement) {
     placeCamera(dist, az);
   }
 
+  // ---- Move to a place ----
+  // Slides the map until a point sits at some spot of the screen, without changing the zoom or
+  // heading. Worked out afresh each frame, so zooming meanwhile is fine; pressing the map stops it.
+  let move = null;                   // { point, screen, from, t }
+  const ray = new THREE.Vector3(), goal = new THREE.Vector3();
+  domElement.addEventListener('pointerdown', () => { move = null; }, { capture: true });
+  function applyMove(dt) {
+    if (!move) return;
+    move.t = Math.min(1, move.t + dt / Math.max(CONFIG.moveTime, 0.001));
+    camera.updateMatrixWorld();
+    // Where the screen's spot meets the ground at the point's height: it has to go to the point
+    ray.set(move.screen.x, move.screen.y, 0.5).unproject(camera).sub(camera.position);
+    const k = (move.point.y - camera.position.y) / ray.y;
+    goal.copy(move.point).sub(camera.position).addScaledVector(ray, -k).add(controls.target).setY(0);
+    goal.lerpVectors(move.from, goal, smoothstep(0, 1, move.t)).sub(controls.target);
+    controls.target.add(goal);
+    camera.position.add(goal);
+    if (move.t === 1) move = null;
+  }
+
   function update(dt) {
     controls.zoomSpeed = zoomSpeedFor(controls.getDistance());
     controls.rotateSpeed = CONFIG.orbitSpeed;
@@ -190,6 +210,7 @@ export function createCameraRig(camera, domElement) {
     applyTouch();
     applyTilt(dt);
     controls.update();
+    applyMove(dt);
 
     // Keep the target within reach of the city
     const t = controls.target;
@@ -216,6 +237,8 @@ export function createCameraRig(camera, domElement) {
   return {
     controls,
     update,
+    /** Bring a point (m) to a spot of the screen, -1 to 1 each way: { x: 0, y: 0 } is the centre */
+    moveTo(point, screen = { x: 0, y: 0 }) { move = { point: new THREE.Vector3().copy(point), screen, from: controls.target.clone(), t: 0 }; },
     setDistance(d) { placeCamera(d, controls.getAzimuthalAngle()); },
     get tiltAmount() { return tiltAmountFor(controls.getDistance()); },
     get distance() { return controls.getDistance(); },

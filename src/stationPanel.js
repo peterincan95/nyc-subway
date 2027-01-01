@@ -47,7 +47,8 @@ export function topStations(totals, n = TOP_STATIONS) {
     .filter((s) => s.riders > 0).sort((x, y) => y.riders - x.riders).slice(0, n);
 }
 
-export function createStationPanel({ stations, view, onSelect, onHour }) {
+/** week: every hour's totals, all days */
+export function createStationPanel({ stations, week, view, onSelect, onHour }) {
   const panel = document.getElementById('station');
   let shown = null;
 
@@ -89,9 +90,10 @@ export function createStationPanel({ stations, view, onSelect, onHour }) {
     // The stations view tells departures and arrivals apart, in its own colours; the connections view has their sum
     const split = view === 'stations';
     const colors = split ? ['departures', 'arrivals'].map((id) => CONFIG.stations.classes.find((c) => c.id === id).color) : [];
-    const series = split
-      ? colors.map((color, k) => ({ color, values: day.map((t) => t[i * 2 + k]) }))
-      : [{ color: 'var(--accent)', values: day.map((t) => t[i * 2] + t[i * 2 + 1]) }];
+    const series = (split
+      ? colors.map((color, k) => ({ color, of: (t) => t[i * 2 + k] }))
+      : [{ color: 'var(--accent)', of: (t) => t[i * 2] + t[i * 2 + 1] }]
+    ).map(({ color, of }) => ({ color, values: day.map(of), peak: Math.max(...week.map(of)) }));
     const { destinations, origins } = topConnections(pairs, riderStep, i);
     const close = el('button', 'close', '×');
     close.type = 'button';
