@@ -1,6 +1,8 @@
 # NYC subway flows
 
-See README.md for running, data prep and how drawing works.
+See README.md for running, data prep, publishing and how drawing works.
+
+- "Commit and publish" means the full release in `../nyc-311-calls/docs/building-a-311-app.md` (section 1). Changed data goes in a new R2 version folder first.
 
 - Look and behaviour settings live in `src/config.js`, UI text in `src/strings.js` (Lorem ipsum strings are Peter's to write).
 - The dev editor (`../carto-dev-editor`) and `window.__viz` exist on the dev server only. Registration is in `src/devEditor.js`; builds must never import it.
@@ -20,4 +22,4 @@ See README.md for running, data prep and how drawing works.
 - Switching a borough off in the legend hides trips to it (fireflies, and that direction of each arc). An arc goes only when neither direction is left. Panel figures don't change.
 - The overview's riders are trips (each counted once), so its stations' riders, departures plus arrivals, add up to twice that.
 - One firefly is 10 riders to start with; it will probably end up near 1.
-- Planned for later: colour by other values, a full week, light that follows the time of day.
+- Planned for later: colour by other values, light that follows the time of day.

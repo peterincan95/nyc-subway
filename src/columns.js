@@ -1,9 +1,12 @@
 // Two columns per station: departures and arrivals in the hour. One instanced box per class;
-// heights ease from the last hour's values to the new ones in the vertex shader.
+// heights ease from the last hour's values to the new ones in the vertex shader. They stand in the
+// same sun, sky, shadows and haze as the buildings, and cast shadows of their own (shadows.js).
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { effective } from './resolve.js';
 import { SHARED, DIM_VERTEX, DIM_FRAGMENT, FILL_FRAGMENT, fillsOf, strokesOf, fillUniforms } from './symbolDraw.js';
+import { LIGHT, LIGHT_GLSL, FADE_GLSL } from './lighting.js';
+import { GROUND } from './groundMaps.js';
 
 const MAX_STROKES = 4;
 const styleOf = (cls) => {
@@ -11,14 +14,26 @@ const styleOf = (cls) => {
   return { color: v('color'), opacity: v('opacity'), symbol: v('symbol') };
 };
 
+// Where a column's corner stands; w is its width
+const PLACE = /* glsl */ `
+  attribute vec3 xz;
+  attribute float from, to;
+  uniform float uTerrain, uMpp, uMix, uGrow, uMaxHeight, uSqrt, uColWidth, uMinPx, uGap, uSide;
+  vec3 place(out float w, out float h) {
+    float v = mix(from, to, uMix);
+    h = (uSqrt > 0.5 ? sqrt(v) : v) * uMaxHeight * uGrow;
+    w = h > 0.0 ? max(uColWidth, uMinPx * uMpp) * smoothstep(0.0, 0.15, uGrow) : 0.0;   // thin as it breaks the ground
+    return vec3(position.x * w + uSide * w * (0.5 + uGap * 0.5) + xz.x, xz.z * uTerrain + position.y * h, position.z * w + xz.y);
+  }`;
+
 export function createColumns(stations, maxRiders) {
   const n = stations.length;
-  const group = new THREE.Group();
+  const group = new THREE.Group(), casts = new THREE.Group();   // casts: what throws their shadows
   const box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
   const xz = new THREE.InstancedBufferAttribute(new Float32Array(stations.flatMap((s) => [s.x, s.z, s.y ?? 0])), 3);   // and the ground's height
   const look = {
     uMix: { value: 1 }, uGrow: { value: 1 }, uMaxHeight: { value: 1 }, uSqrt: { value: 0 },
-    uColWidth: { value: 1 }, uMinPx: { value: 1 }, uGap: { value: 0 }, uShade: { value: 1 },
+    uColWidth: { value: 1 }, uMinPx: { value: 1 }, uGap: { value: 0 }, uLit: { value: 1 },
   };
 
   const columns = CONFIG.stations.classes.map((cls, side) => {
@@ -31,24 +46,25 @@ export function createColumns(stations, maxRiders) {
     geometry.instanceCount = n;
     const material = new THREE.ShaderMaterial({
       transparent: true,
-      uniforms: { ...SHARED, ...look, uSide: { value: side ? 1 : -1 } },
+      uniforms: { ...SHARED, ...LIGHT, ...GROUND, ...look, uSide: { value: side ? 1 : -1 } },
       vertexShader: /* glsl */ `
-        attribute vec3 xz;
-        attribute float from, to;
-        uniform float uTerrain, uMpp, uMix, uGrow, uMaxHeight, uSqrt, uColWidth, uMinPx, uGap, uShade, uSide;
+        uniform vec3 uCityBox;
+        uniform sampler2D uSky;
         varying vec2 vUv;
         varying vec2 vSizePx;
-        varying float vLight, vDim;
+        varying vec3 vWorld, vNormal;
+        varying float vSky, vDim;
+        ${PLACE}
         ${DIM_VERTEX}
         void main() {
           vDim = dimOf(gl_InstanceID);
-          float v = mix(from, to, uMix);
-          float h = (uSqrt > 0.5 ? sqrt(v) : v) * uMaxHeight * uGrow;
-          float w = h > 0.0 ? max(uColWidth, uMinPx * uMpp) * smoothstep(0.0, 0.15, uGrow) : 0.0;   // thin as it breaks the ground
-          vec3 p = vec3(position.x * w + uSide * w * (0.5 + uGap * 0.5) + xz.x, xz.z * uTerrain + position.y * h, position.z * w + xz.y);
+          float w, h;
+          vec3 p = place(w, h);
           vUv = uv;
           vSizePx = vec2(w, abs(normal.y) > 0.5 ? w : h) / uMpp;
-          vLight = normal.y > 0.5 ? 1.0 : mix(uShade, 1.0, 0.35 + 0.35 * dot(normal.xz, vec2(-0.6, 0.8)));
+          vWorld = p;
+          vNormal = normal;
+          vSky = textureLod(uSky, (xz.xy - uCityBox.xy) / uCityBox.z, 0.0).r;   // from the street
           gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
         }`,
       fragmentShader: /* glsl */ `
@@ -57,7 +73,11 @@ export function createColumns(stations, maxRiders) {
         uniform int uEdgeCount;
         varying vec2 vUv;
         varying vec2 vSizePx;
-        varying float vLight, vDim;
+        varying vec3 vWorld, vNormal;
+        varying float vSky, vDim;
+        uniform float uLit, uMpp;
+        ${LIGHT_GLSL}
+        ${FADE_GLSL}
         ${DIM_FRAGMENT}
         ${FILL_FRAGMENT}
         void main() {
@@ -73,18 +93,40 @@ export function createColumns(stations, maxRiders) {
             c = vec4(mix(c.rgb, uEdgeColor[i].rgb, a), a + c.a * (1.0 - a));
           }
           if (c.a < 0.003) discard;
-          gl_FragColor = vec4(dimmed(c.rgb, vDim) * vLight, c.a);
+          vec3 plain = dimmed(c.rgb, vDim), n = normalize(vNormal);
+          // Like the buildings' walls: as dark as the street at the foot, clear of the roofs higher up
+          float up = vUv.y * vSizePx.y * uMpp;
+          float sky = n.y > 0.5 ? 1.0 : mix(vSky, 1.0, clamp(up / 60.0, 0.0, 1.0));
+          vec3 shown = mix(plain, lit(plain, n, sky, sunReach(vWorld, n, openness(sky), 1.0)), uLit);
+          gl_FragColor = vec4(mix(uHaze, shown, mix(1.0, fadeAt(vWorld), uLit)), c.a);
         }`,
     });
     const mesh = new THREE.Mesh(geometry, material);
     mesh.frustumCulled = false;
     mesh.renderOrder = 20;
     group.add(mesh);
-    return { cls, from, to, mesh, material };
+    const cast = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
+      uniforms: material.uniforms,
+      vertexShader: `${PLACE} void main() { float w, h; gl_Position = projectionMatrix * viewMatrix * vec4(place(w, h), 1.0); }`,
+      fragmentShader: 'void main() {}',
+      colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
+    }));
+    cast.frustumCulled = false;
+    cast.layers.mask = 0b110;      // in both shadow maps
+    casts.add(cast);
+    return { cls, from, to, mesh, cast, material };
   });
 
   return {
     group,
+    casts,
+    /** Before the shadow maps are drawn: 0–1, how much the columns' shadows show */
+    castShadows() {
+      const on = group.visible && CONFIG.stations.shadow && CONFIG.stations.opacity > 0;
+      casts.visible = on;
+      for (const { mesh, cast } of columns) cast.visible = mesh.visible;
+      return on ? Math.min(1, look.uGrow.value * 10) : 0;
+    },
     mix: look.uMix,
     grow: look.uGrow,
     /** values: [departures, arrivals] per station; eases there from what's showing now */
@@ -106,7 +148,7 @@ export function createColumns(stations, maxRiders) {
       look.uColWidth.value = c.width;
       look.uMinPx.value = c.minWidth;
       look.uGap.value = c.gap;
-      look.uShade.value = c.sideShade;
+      look.uLit.value = c.light;
       SHARED.uDim.value.set(c.dimSaturation, c.dimBrightness);   // the circles' too
       for (const { cls, material } of columns) {
         const style = styleOf(cls);

@@ -1,8 +1,10 @@
 // The ground's shading maps (scripts/prep_ground.py): terrain slope, sky seen between buildings,
 // and the buildings' cover and height, which stand in for them where they're too small to draw.
+// And where it is green (scripts/prep_greenspace.py).
 // One channel each. Until one has loaded, a single neutral pixel takes its place.
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
+import { DATA_URL } from './data.js';
 import { SHARED } from './symbolDraw.js';
 
 const pixel = (v) => {
@@ -14,6 +16,7 @@ const MAPS = {
   uSlopeX: ['ground_slope_x', 128], uSlopeZ: ['ground_slope_z', 128], uSky: ['ground_sky', 255],
   uCover: ['ground_cover', 0], uTall: ['ground_height', 0],
   uFarSlopeX: ['region_slope_x', 128], uFarSlopeZ: ['region_slope_z', 128],
+  uGreen: ['ground_green.png', 0], uFarGreen: ['region_green.png', 0],
 };
 
 export const GROUND = {
@@ -22,6 +25,7 @@ export const GROUND = {
   uRegionBox: { value: new THREE.Vector3(0, 0, 1) },
   uMaxSlope: { value: 1 },
   uMaxTall: { value: 1 },
+  uGreenReach: { value: 4 },                             // px from a park's edge the green maps go (REACH in prep_greenspace.py)
   uTerrain: SHARED.uTerrain,                             // vertical exaggeration
   uTallScale: { value: 1 },                              // of the buildings
   uRise: { value: new THREE.Vector2(1, 2) },             // px tall at which a building starts to rise, and stands full height
@@ -30,7 +34,7 @@ export const GROUND = {
 };
 
 export async function loadGroundMaps(onLoad) {
-  const info = await fetch(`${CONFIG.dataPath}ground.json`).then((r) => r.json());
+  const info = await fetch(`${DATA_URL}ground.json`).then((r) => r.json());
   GROUND.uCityBox.value.fromArray(info.box);
   GROUND.uRegionBox.value.fromArray(info.region);
   GROUND.uMaxSlope.value = info.maxSlope;
@@ -39,7 +43,7 @@ export async function loadGroundMaps(onLoad) {
   // Row 0 of an image is north, which is where v = 0 is needed: no flip. The values aren't colours
   loader.setOptions({ imageOrientation: 'none', colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
   await Promise.all(Object.entries(MAPS).map(async ([uniform, [file]]) => {
-    const image = await loader.loadAsync(`${CONFIG.dataPath}${file}.jpg`);
+    const image = await loader.loadAsync(`${DATA_URL}${file.includes('.') ? file : `${file}.jpg`}`);
     const t = new THREE.Texture(image);
     t.format = THREE.RedFormat;
     t.flipY = false;

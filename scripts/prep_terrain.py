@@ -7,8 +7,10 @@ at height 0. Run prep_basemap.py and fetch_dem.py first, and this again after pr
 land.bin    Uint32 vertex count, Uint32 index count, Float32 x,z,height per vertex, Uint32 indices
 
 Run with ArcGIS Pro's Python (needs GDAL and shapely): python -u scripts/prep_terrain.py
+With --stations it only writes the stations' heights, from the mesh last built.
 """
 import json
+import sys
 import time
 from multiprocessing import Pool
 
@@ -103,6 +105,16 @@ def ground_at(x, z):
     return (h[i, j] * (1 - u) + h[i, j + 1] * u) * (1 - v) + (h[i + 1, j] * (1 - u) + h[i + 1, j + 1] * u) * v
 
 
+def station_heights():
+    path = OUT / "stations.json"
+    meta = json.loads(path.read_text(encoding="utf8"))
+    y = ground_at(np.array([s["x"] for s in meta["stations"]]), np.array([s["z"] for s in meta["stations"]]))
+    for s, v in zip(meta["stations"], y):
+        s["y"] = round(float(v), 1)
+    path.write_text(json.dumps(meta, separators=(",", ":"), ensure_ascii=False), encoding="utf8")
+    print(f"station heights {y.min():.0f} to {y.max():.0f} m")
+
+
 def cut(job):
     """One block's triangles (x, z, height) kept to the land; points on the shoreline drop to 0"""
     tri, wkb = job
@@ -130,6 +142,9 @@ def cut(job):
 
 
 if __name__ == "__main__":
+    if "--stations" in sys.argv:
+        station_heights()
+        sys.exit()
     start = time.time()
     say = lambda text: print(f"{time.time() - start:4.0f} s  {text}", flush=True)
     region = load("region")
@@ -187,10 +202,4 @@ if __name__ == "__main__":
         idx.astype("<u4").ravel().tofile(f)
     say(f"{len(verts)} vertices, {len(idx)} triangles, {(OUT / 'land.bin').stat().st_size / 1e6:.1f} MB")
 
-    path = OUT / "stations.json"
-    meta = json.loads(path.read_text(encoding="utf8"))
-    y = ground_at(np.array([s["x"] for s in meta["stations"]]), np.array([s["z"] for s in meta["stations"]]))
-    for s, v in zip(meta["stations"], y):
-        s["y"] = round(float(v), 1)
-    path.write_text(json.dumps(meta, separators=(",", ":"), ensure_ascii=False), encoding="utf8")
-    say(f"station heights {y.min():.0f} to {y.max():.0f} m")
+    station_heights()

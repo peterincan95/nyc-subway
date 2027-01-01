@@ -1,6 +1,7 @@
 :root {
   --bg: #0a0f16;
-  --panel: rgba(5, 5, 5, 0.86);
+  --panel: rgba(5, 5, 5, 0.68);
+  --panel-blur: blur(7px);   /* of the map behind the panels */
   --panel-border: rgba(255, 255, 255, 0.7);
   --text: #ffffff;
   --text-dim: #a1a1a1;
@@ -44,7 +45,9 @@ html, body {
 
 .panel {
   background: var(--panel);
-  border: 2px solid var(--panel-border);
+  -webkit-backdrop-filter: var(--panel-blur);
+  backdrop-filter: var(--panel-blur);
+  border: 1px solid var(--panel-border);
   border-radius: 0px;
 }
 
@@ -61,7 +64,9 @@ html, body {
 #time { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-size: 22px; letter-spacing: 0.04em; }
 #time > span { color: var(--text-dim); }
 .stepper { display: flex; flex-direction: column; align-items: stretch; text-align: center; }
-.stepper output { font-weight: 700; line-height: 1.1; }
+.stepper output, .sizer { font-weight: 700; line-height: 1.1; white-space: nowrap; }
+/* Every value the stepper can show, unseen: it keeps the width of the longest, so the arrows stay put */
+.sizer { height: 0; overflow: hidden; visibility: hidden; }
 .stepper button {
   display: grid;
   place-items: center;
@@ -138,7 +143,9 @@ button.key[aria-pressed='false'] i { background: none; }
 }
 
 /* ---------- Stations: rings, name and panel ---------- */
-.ring, #station-tip { position: fixed; top: 0; left: 0; pointer-events: none; }
+/* Cuts off what belongs to stations off the screen, which would otherwise make the page scroll in the docked dev editor */
+#markers { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+.ring, #station-tip { position: absolute; top: 0; left: 0; pointer-events: none; }
 .ring::before {
   content: '';
   box-sizing: border-box;        /* the * rule above leaves pseudo-elements out */
@@ -158,6 +165,8 @@ button.key[aria-pressed='false'] i { background: none; }
   margin: -16px 0 0 18px;
   padding: 5px 10px;
   background: var(--panel);
+  -webkit-backdrop-filter: var(--panel-blur);
+  backdrop-filter: var(--panel-blur);
   border: 1px solid var(--panel-border);
   border-radius: 6px;
 }
@@ -189,7 +198,9 @@ button.key[aria-pressed='false'] i { background: none; }
   color-scheme: dark;
   padding: 16px;
   background: var(--panel);
-  border: 2px solid var(--panel-border);
+  -webkit-backdrop-filter: var(--panel-blur);
+  backdrop-filter: var(--panel-blur);
+  border: 1px solid var(--panel-border);
   border-radius: 0px;
 }
 /* A slim thumb with no track, kept clear of the border and its round corners */
