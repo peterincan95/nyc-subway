@@ -20,9 +20,9 @@ function niceStep(max) {
   return [1, 2, ...(mag >= 10 ? [2.5] : []), 5, 10].find((m) => m * mag >= raw) * mag;
 }
 
-/** series: [{ color, values }], values being riders in each of the 24 hours; hour: the one showing; format: a rider count as text; onHour: an hour was clicked */
+/** series: [{ color, values, peak }], values being riders in each of the 24 hours and peak the most in any hour of the week, which sets the scale; hour: the one showing; format: a rider count as text; onHour: an hour was clicked */
 export function dayChart(series, hour, format, onHour) {
-  const max = Math.max(...series.flatMap((s) => s.values)), step = niceStep(max);
+  const max = Math.max(...series.map((s) => s.peak)), step = niceStep(max);
   const top = Math.max(1, Math.ceil(max / step)) * step;
   const y = (n) => 100 - (n / top) * 100;    // %
   const at = (className, left, topPct) => {

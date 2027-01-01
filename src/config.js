@@ -195,6 +195,7 @@ export const CONFIG = {
   orbitSpeed: 0.35,            // right-drag: 1 = a drag as long as the window is high turns the map once round
   touchZoomSpeed: 1,           // pinch zoom: 1 = the map follows the fingers
   touchTwistSpeed: 1,          // two-finger twist: 1 = the map turns as far as the fingers
+  moveTime: 0.9,               // s to move to a station when it is selected
   northLockTilt: 0.35,         // below this tilt amount (0–1) rotation is off and the view turns north
   northReorientTime: 1.5,      // s to swing back to north-up
   minZoomDistance: 1500,       // m from the ground at the screen's centre
