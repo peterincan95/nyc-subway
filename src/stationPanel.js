@@ -3,6 +3,8 @@
 import { Color } from 'three';
 import { CONFIG } from './config.js';
 import { STRINGS } from './strings.js';
+import { hourText } from './controls.js';
+import { dayChart } from './dayChart.js';
 
 const TOP = 5, TOP_STATIONS = 10;
 
@@ -66,7 +68,8 @@ export function createStationPanel({ stations, riderStep, onSelect }) {
   function render() {
     panel.hidden = !shown;
     if (!shown) return;
-    const { i, hourText, totals, pairs } = shown;
+    const { i, hour, day, pairs } = shown;
+    const totals = day[hour];
     const T = STRINGS.station;
     panel.classList.toggle('overview', i < 0);
     if (i < 0) {
@@ -74,7 +77,7 @@ export function createStationPanel({ stations, riderStep, onSelect }) {
       for (let k = 0; k < totals.length; k += 2) trips += totals[k];
       panel.replaceChildren(
         el('header', '', el('h2', '', STRINGS.overview.title)),
-        el('dl', '', stat(`${T.riders}, ${hourText}`, trips, 'total')),
+        el('dl', '', stat(`${T.riders}, ${hourText(hour)}`, trips, 'total')),
         list(STRINGS.overview.stations, topStations(totals)),
       );
       return;
@@ -88,16 +91,17 @@ export function createStationPanel({ stations, riderStep, onSelect }) {
     panel.replaceChildren(
       el('header', '', el('h2', '', ...stationLabel(s)), close),
       el('dl', '',
-        stat(`${T.riders}, ${hourText}`, totals[i * 2] + totals[i * 2 + 1], 'total'),
+        stat(`${T.riders}, ${hourText(hour)}`, totals[i * 2] + totals[i * 2 + 1], 'total'),
         stat(STRINGS.legend.departures, totals[i * 2]),
         stat(STRINGS.legend.arrivals, totals[i * 2 + 1])),
+      dayChart(day.map((t) => t[i * 2] + t[i * 2 + 1]), hour, riders),
       list(T.destinations, destinations),
       list(T.origins, origins),
     );
   }
 
   return {
-    /** data: { i, hourText, totals, pairs }; i is -1 for the overview */
+    /** data: { i, hour, day, pairs }; i is -1 for the overview, day is each hour's totals */
     show(data) {
       if (shown?.i !== data.i) panel.scrollTop = 0;
       shown = data;

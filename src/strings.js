@@ -28,6 +28,7 @@ export const STRINGS = {
   },
   station: {
     riders: 'Riders',
+    byHour: 'Riders by hour',
     destinations: 'Top destinations',
     origins: 'Top origins',
     none: '–',                  // no trips in the hour

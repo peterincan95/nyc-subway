@@ -19,7 +19,7 @@ import { createFireflies, refreshFireflyLook, updateFireflies, fireflyLook, show
 import { createColumns } from './columns.js';
 import { createStaticPass } from './staticPass.js';
 import { createCameraRig } from './camera.js';
-import { createControls, hourText } from './controls.js';
+import { createControls } from './controls.js';
 import { createStops } from './stops.js';
 import { createStationPicker } from './stationPicker.js';
 import { createStationPanel, stationLabel } from './stationPanel.js';
@@ -98,7 +98,7 @@ async function init() {
     const { hour, selected } = state;
     const all = await data.pairs(DAY, hour);
     if (state.hour !== hour || state.selected !== selected) return;   // moved on while loading
-    panel.show({ i: selected, hourText: hourText(hour), totals: data.totals(DAY, hour), pairs: all });
+    panel.show({ i: selected, hour, day: data.day(DAY), pairs: all });
     const pairs = selected < 0 ? all : pairsOf(all, selected);
     const arcs = createArcs(pairs, stationTexture, riderStep, selected >= 0);
     const dots = createFireflies(pairs, stationTexture, riderStep);

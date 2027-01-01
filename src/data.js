@@ -55,10 +55,14 @@ export async function loadData() {
     return p;
   }
 
+  /** An hour's [departures, arrivals] per station */
+  const totalsOf = (day, hour) => totalsArray.subarray((day * 24 + hour) * perHour, (day * 24 + hour + 1) * perHour);
+
   return {
     meta, land, coast, pairs,
     preload(day, hour) { if (hour >= 0 && hour < 24) pairs(day, hour).catch(() => {}); },
-    /** [departures, arrivals] per station */
-    totals: (day, hour) => totalsArray.subarray((day * 24 + hour) * perHour, (day * 24 + hour + 1) * perHour),
+    totals: totalsOf,
+    /** The totals of each of a day's 24 hours */
+    day: (day) => Array.from({ length: 24 }, (_, hour) => totalsOf(day, hour)),
   };
 }
