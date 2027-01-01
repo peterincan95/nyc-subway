@@ -65,7 +65,7 @@ export function registerEditor({ refresh, rig, camera, canvas, columns, state, s
       layer('arcs', 'line', shownBy('arcs'), {
         symbol: symbol('width'),
         color,
-        opacity,
+        opacity: { ...opacity, max: 0.2, step: 0.001 },   // thousands overlap, so small steps matter
         width: num(0.25, 6, 0.25, 'px'),
         fullRiders: num(1, 1000, 1, null, 'Riders at full opacity'),
         opacityCurve: num(0.1, 2, 0.05),

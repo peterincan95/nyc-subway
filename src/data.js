@@ -10,6 +10,17 @@ async function get(file) {
   return r;
 }
 
+/** How many of an hour's pairs have at least minRiders, both ways together: the first n, as they're busiest first */
+export function countPairs(pairs, riderStep, minRiders) {
+  const min = minRiders / riderStep;
+  let lo = 0, hi = pairs.length / 4;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (pairs[mid * 4 + 2] + pairs[mid * 4 + 3] >= min) lo = mid + 1; else hi = mid;
+  }
+  return lo;
+}
+
 export async function loadData() {
   const [meta, totals, land, coast] = await Promise.all([
     get('stations.json').then((r) => r.json()),

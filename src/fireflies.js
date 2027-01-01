@@ -6,6 +6,7 @@ import { SHARED, EVERYWHERE } from './symbolDraw.js';
 import { ARC_GLSL, STEPS, arcLengthTable } from './arcShape.js';
 import { drawMarkers, markerExtent } from './symbol.js';
 import { ICONS } from './icons.js';
+import { countPairs } from './data.js';
 
 // Repeatable random number, 0–1, for a pair and a counter: a pair keeps its dots between redraws
 function rand(a, b, k) {
@@ -15,10 +16,10 @@ function rand(a, b, k) {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
-/** Fireflies for an hour's pairs. Part dots are rounded at random, so the total stays right. */
-export function makeDots(pairs, riderStep, ridersPerDot) {
+/** Fireflies for the hour's pairs with at least minRiders. Part dots are rounded at random, so the total stays right. */
+export function makeDots(pairs, riderStep, ridersPerDot, minRiders) {
   const k = riderStep / Math.max(ridersPerDot, 0.1);
-  const n = pairs.length / 4;
+  const n = countPairs(pairs, riderStep, minRiders);
   const counts = new Uint16Array(n * 2);
   let total = 0;
   for (let i = 0; i < n; i++) {
@@ -157,9 +158,10 @@ export function createFireflies(pairs, stationTexture, riderStep) {
     fade,
     count: 0,
     refresh() {
-      if (builtWith === CONFIG.fireflies.ridersPerDot) return;
-      builtWith = CONFIG.fireflies.ridersPerDot;
-      const dots = makeDots(pairs, riderStep, builtWith);
+      const { ridersPerDot } = CONFIG.fireflies, { minRiders } = CONFIG.arcs;
+      if (builtWith === `${ridersPerDot} ${minRiders}`) return;
+      builtWith = `${ridersPerDot} ${minRiders}`;
+      const dots = makeDots(pairs, riderStep, ridersPerDot, minRiders);
       geometry.dispose();
       const attr = new THREE.BufferAttribute(dots, 4);
       geometry.setAttribute('dot4', attr);

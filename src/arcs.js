@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { SHARED, RIBBON_VERTEX, RIBBON_FRAGMENT, strokesOf, strokeUniforms, syncMeshes } from './symbolDraw.js';
 import { ARC_GLSL } from './arcShape.js';
+import { countPairs } from './data.js';
 
 const SEGMENTS = 24;
 
@@ -26,7 +27,6 @@ export function createArcs(pairs, stationTexture, riderStep) {
   geometry.setAttribute('position', ribbon.position);
   geometry.setIndex(ribbon.index);
   geometry.setAttribute('pair', new THREE.InstancedBufferAttribute(pairs, 4));
-  const count = pairs.length / 4;
   const fade = { value: 0 };                 // 0–1, set by main.js during transitions
   const look = { uFullRiders: { value: 1 }, uCurve: { value: 1 }, uFloor: { value: 1e-6 }, uSample: { value: 0 } };
   let light = new Float64Array(1);           // running total of the arcs' brightness, busiest first
@@ -75,16 +75,10 @@ export function createArcs(pairs, stationTexture, riderStep) {
     refresh() {
       look.uFullRiders.value = Math.max(CONFIG.arcs.fullRiders, 0.01);
       look.uCurve.value = CONFIG.arcs.opacityCurve;
-      // Busiest first, so the arcs to draw are the first n
-      const min = CONFIG.arcs.minRiders / riderStep;
-      let lo = 0, hi = count;
-      while (lo < hi) {
-        const mid = (lo + hi) >> 1;
-        if (pairs[mid * 4 + 2] + pairs[mid * 4 + 3] >= min) lo = mid + 1; else hi = mid;
-      }
-      geometry.instanceCount = lo;
-      light = new Float64Array(lo + 1);
-      for (let i = 0; i < lo; i++) {
+      const count = countPairs(pairs, riderStep, CONFIG.arcs.minRiders);
+      geometry.instanceCount = count;
+      light = new Float64Array(count + 1);
+      for (let i = 0; i < count; i++) {
         light[i + 1] = light[i] + Math.min((pairs[i * 4 + 2] + pairs[i * 4 + 3]) * riderStep / look.uFullRiders.value, 1) ** look.uCurve.value;
       }
       syncMeshes(group, strokesOf(CONFIG.arcs), make);

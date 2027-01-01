@@ -8,7 +8,7 @@ export const CONFIG = {
     width: 1.25,               // px
     fullRiders: 1,             // riders in the hour at which an arc reaches its full opacity
     opacityCurve: 0.75,        // 1 = opacity in proportion to riders, lower = quiet arcs show more
-    minRiders: 3,              // arcs with fewer riders in the hour aren't drawn
+    minRiders: 1,              // connections with fewer riders in the hour are hidden, fireflies too
     height: 0.26,              // arc height as a fraction of the distance between the stations
     blend: 'additive',         // additive or normal
   },
