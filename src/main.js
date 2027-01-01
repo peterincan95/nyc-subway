@@ -89,14 +89,22 @@ async function init() {
   }
   /** Select a station, or -1 for none: only its connections show */
   function select(i) {
-    if (i === state.selected) return;
+    if (i === state.selected) { goTo(i); return; }
     SHARED.uSelect.value.set(state.selected, i);
     SHARED.uSelectMix.value = 0;
     state.selected = i;
     picker.setSelected(i);
-    showConnections().catch(console.error);
+    showConnections().then(() => { if (state.selected === i) goTo(i); }).catch(console.error);
   }
-  const panel = createStationPanel({ stations, view: state.view, onSelect: select, onHour: (h) => controls.setHour(h) });
+  /** Move the map to a station: the screen's centre, or on narrow screens the middle of what the panel leaves free */
+  function goTo(i) {
+    if (i < 0) return;
+    const { x, y = 0, z } = stations[i], h = canvas.clientHeight;
+    const box = document.getElementById('station').getBoundingClientRect(), covers = box.left < canvas.clientWidth / 2;
+    const middle = covers ? (box.bottom + document.getElementById('corner').getBoundingClientRect().top) / 2 : h / 2;
+    rig.moveTo({ x, y: y * CONFIG.land.exaggeration, z }, { x: 0, y: 1 - (2 * middle) / h });
+  }
+  const panel = createStationPanel({ stations, week: dayIds.flatMap((_, d) => data.day(d)), view: state.view, onSelect: select, onHour: (h) => controls.setHour(h) });
   const picker = createStationPicker(canvas, {
     stations, camera, onSelect: select, label: stationLabel,
     markerSize: (i) => (state.view === 'connections' ? stops.size : circles.size(i)),
