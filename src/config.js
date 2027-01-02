@@ -64,7 +64,7 @@ export const CONFIG = {
   // Station circles, looking straight down: departures and arrivals in the hour, concentric.
   // Their colours are the columns' (stations.classes)
   stationCircles: {
-    maxSize: 42,               // px across, the circle of the busiest station and hour
+    maxSize: 67,               // px across, the circle of the busiest station and hour
     minSize: 2,                // px across, the smallest
     scale: 'sqrt',             // sqrt (area in proportion to riders) or linear (width)
     overviewScale: 0.6,        // size when zoomed right out, × size
@@ -187,8 +187,8 @@ export const CONFIG = {
 
   // Camera
   tiltMax: 65,                 // degrees off vertical when zoomed in (tilt follows zoom)
-  tiltStartDistance: 52000,    // m, the camera starts tilting when closer than this
-  tiltFullDistance: 16000,     // m, fully tilted when closer than this
+  tiltStartDistance: 36000,    // m, the camera starts tilting when closer than this
+  tiltFullDistance: 9000,      // m, fully tilted when closer than this
   zoomSpeed: 2.2,              // wheel zoom speed at its fastest (middle of the tilt transition)
   zoomSpeedEnds: 0.45,         // zoom speed at the min / max distances, × zoomSpeed
   zoomMomentum: 0.3,           // s, how long a wheel flick keeps zooming
