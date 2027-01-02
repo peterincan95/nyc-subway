@@ -2,7 +2,7 @@
   --bg: #0a0f16;
   --panel: rgba(5, 5, 5, 0.68);
   --panel-blur: blur(7px);   /* of the map behind the panels */
-  --panel-border: rgba(255, 255, 255, 0.7);
+  --panel-border: rgba(255, 255, 255, 0.4);
   --text: #ffffff;
   --text-dim: #a1a1a1;
   --accent: #cfcfcf;
@@ -51,34 +51,37 @@ html, body {
   border-radius: 0px;
 }
 
-/* ---------- Top left: title, day and hour ---------- */
+/* ---------- Top left: title, day and hour, as a platform sign with its white line ---------- */
 #heading {
   position: fixed;
   top: var(--gutter);
   left: var(--gutter);
-  padding: 8px;
-  text-shadow: 0 0 2px var(--bg), 0 1px 8px var(--bg);
+  padding: 26px 12px 4px;
+  background: linear-gradient(var(--text), var(--text)) 0 14px / 100% 3px no-repeat, var(--panel);
+  -webkit-backdrop-filter: var(--panel-blur);
+  backdrop-filter: var(--panel-blur);
   pointer-events: none;        /* the map can be dragged through it */
+  border: 1px solid var(--panel-border);
 }
-#heading h1 { margin: 0; font-size: 24px; font-weight: 700; line-height: 1.2; }
-#time { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-size: 22px; letter-spacing: 0.04em; }
-#time > span { color: var(--text-dim); }
+#heading h1 { margin: 0; font-size: 36px; font-weight: 700; line-height: 1.1; white-space: nowrap; }
+#time { display: flex; align-items: center; gap: 8px; font-size: 22px; font-weight: 700; letter-spacing: 0.04em; }
+#time > span { margin-right: -0.04em; }   /* no letter spacing after the word, so "at" is centred */
 .stepper { display: flex; flex-direction: column; align-items: stretch; text-align: center; }
-.stepper output, .sizer { font-weight: 700; line-height: 1.1; white-space: nowrap; }
-/* Every value the stepper can show, unseen: it keeps the width of the longest, so the arrows stay put */
-.sizer { height: 0; overflow: hidden; visibility: hidden; }
+.stepper output { line-height: 1.1; white-space: nowrap; text-decoration: underline 2px; text-underline-offset: 4px; }
+#day-short { display: none; }
 .stepper button {
   display: grid;
-  place-items: center;
-  height: 26px;
-  padding: 0;
+  place-items: end center;     /* the arrows sit close to the text */
+  height: 24px;
+  padding: 4px 0;
   border: 0;
   background: none;
   color: var(--text);
   cursor: pointer;
   pointer-events: auto;
 }
-.stepper svg { width: 14px; height: 8px; fill: currentColor; filter: drop-shadow(0 0 2px var(--bg)); }
+.stepper output ~ button { place-items: start center; padding-top: 9px; }   /* clear of the underline */
+.stepper svg { width: 16px; height: 8px; fill: currentColor; }
 .stepper button:hover:not(:disabled) { background: var(--hover); }
 .stepper button:disabled { opacity: 0.3; cursor: default; }
 
@@ -195,6 +198,7 @@ button.key[aria-pressed='false'] i { background: none; }
   width: 300px;
   max-height: calc(100% - var(--gutter) - var(--panels-bottom));
   overflow-y: auto;
+  scrollbar-gutter: stable;    /* the scrollbar's room stays when collapsed, so the caret doesn't move */
   color-scheme: dark;
   padding: 16px;
   background: var(--panel);
@@ -236,7 +240,7 @@ button.key[aria-pressed='false'] i { background: none; }
 #station.collapsed > section, #station.collapsed dl > :not(.total) { display: none; }
 #station dl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin: 14px 0 0; }
 #station dl .total { grid-column: 1 / -1; }
-#station dt { color: var(--text-dim); font-size: 12px; }
+#station dt { color: var(--text-dim); font-size: 14px; }
 #station dd { margin: 0; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
 #station dl .total dd { font-size: 28px; line-height: 1.2; }
 #station h3 { margin: 18px 0 4px; color: var(--text-dim); font-size: 12px; font-weight: 700; }
@@ -280,10 +284,16 @@ button.key[aria-pressed='false'] i { background: none; }
 
 /* Too narrow for the station panel beside the rest: under the title */
 @media (max-width: 800px) {
-  #heading { right: var(--gutter); display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0; }
+  #heading { right: var(--gutter); display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 12px 0; background-position: 0 7px, 0 0; }
   #heading h1 { font-size: 18px; }
   #time { gap: 6px; margin: 0; font-size: 18px; }
-  #station { top: calc(var(--gutter) + 80px); left: var(--gutter); width: auto; max-height: 38%; }
+  #day-full { display: none; }
+  #day-short { display: inline; }
+  #station { top: calc(var(--gutter) + 90px); left: var(--gutter); width: auto; max-height: 38%; }
   .legend { gap: 10px; padding: 7px 10px; font-size: 12px; }
   .legend .heading { display: none; }
+}
+@media (max-width: 370px) {
+  #heading h1, #time { font-size: 16px; }
+  #time > span:first-child { display: none; }   /* "on" */
 }
