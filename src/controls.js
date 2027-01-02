@@ -62,6 +62,9 @@ export function createControls({ day, hour, view, onTime, onView, onBorough }) {
     }));
   }
 
+  // Each stepper is as wide as its widest text, so the arrows stay put as it changes (style.css)
+  const reserve = (id, texts) => { $(id).dataset.widest = texts.join('\n'); };
+
   return {
     /** The days there is data for, by id, and the one to start on */
     setDays(ids, start) { days = ids; day = start; show(); },
@@ -76,6 +79,9 @@ export function createControls({ day, hour, view, onTime, onView, onBorough }) {
       $('views').setAttribute('aria-label', STRINGS.views.label);
       for (const s of steppers) s.button.setAttribute('aria-label', STRINGS.steps[s.copy]);
       for (const c of CONFIG.stations.classes) $(`swatch-${c.id}`).style.background = c.color;
+      reserve('day-full', Object.values(STRINGS.fullDays));
+      reserve('day-short', Object.values(STRINGS.days));
+      reserve('hour-text', Array.from({ length: 24 }, (_, h) => hourText(h)));
       show();
     },
   };

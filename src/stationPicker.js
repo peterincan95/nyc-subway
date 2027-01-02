@@ -2,6 +2,7 @@
 // Rings and the name are HTML over the map, placed each frame.
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
+import { FACING, lieFlat } from './ground.js';
 
 const REACH = 14;          // px from a station that still counts as on it
 const REACH_TOUCH = 24;
@@ -55,13 +56,17 @@ export function createStationPicker(canvas, { stations, camera, hitOther, marker
   });
   window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && selected >= 0 && !editing()) onSelect(-1); });
 
-  const place = (el, pos) => {
+  const ringSize = (i) => Math.max(22, markerSize(i) + 12);
+  const place = (el, pos, turn = FACING) => {
     el.hidden = !pos;
-    if (pos) el.style.transform = `translate(${pos.x.toFixed(1)}px, ${pos.y.toFixed(1)}px)`;
+    if (pos) el.style.transform = `matrix(${turn.map((v) => v.toFixed(4))}, ${pos.x.toFixed(1)}, ${pos.y.toFixed(1)})`;
   };
 
   return {
     setSelected(i) { selected = i; },
+    get hovered() { return hovered; },
+    ringSize,
+    flat: FACING,                            // how the selected station's ring and marker are turned
     update() {
       const on = pointer && !press?.moved && !editing() ? stationAt(pointer.x, pointer.y, REACH) : -1;
       if (on !== hovered) {
@@ -70,13 +75,15 @@ export function createStationPicker(canvas, { stations, camera, hitOther, marker
         if (on >= 0) tip.replaceChildren(...label(stations[on]));
       }
       for (const [ring, i] of [[hoverRing, hovered], [selectRing, selected]]) {
-        if (i >= 0) ring.style.setProperty('--size', `${Math.max(22, markerSize(i) + 12).toFixed(1)}px`);
+        if (i >= 0) ring.style.setProperty('--size', `${ringSize(i).toFixed(1)}px`);
       }
       const pos = hovered >= 0 ? project(hovered) : null;
-      place(hoverRing, pos);
+      place(hoverRing, hovered === selected ? null : pos);
       place(tip, pos);
       if (pos) tip.classList.toggle('left', pos.x + tip.offsetWidth + 24 > canvas.clientWidth);
-      place(selectRing, selected >= 0 ? project(selected) : null);
+      const on3d = selected >= 0 && CONFIG.stops.flatSelected;
+      this.flat = on3d ? lieFlat(camera, stations[selected], canvas.clientWidth, canvas.clientHeight) : FACING;
+      place(selectRing, selected >= 0 ? project(selected) : null, this.flat);
     },
   };
 }

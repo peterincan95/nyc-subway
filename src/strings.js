@@ -75,6 +75,7 @@ export const STRINGS = {
     stations: 'Station columns',
     stationCircles: 'Station circles',
     stops: 'Station markers',
+    stationNames: 'Station names',
     buildings: 'Buildings',
     land: 'Land',
     parks: 'Parks',
