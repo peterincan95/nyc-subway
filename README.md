@@ -10,6 +10,8 @@ With no station selected, the panel shows the network's riders for the hour, a g
 
 Hovering a station names it. Clicking one shows only its connections (in the stations view, it dims the other stations) and opens a panel with its riders, a graph of them through the day (departures and arrivals apart in the stations view; click an hour to go to it), top destinations and top origins for the hour. The map moves to it without zooming, and its graph keeps one scale all week. Its back arrow, clicking empty map or Esc clears it.
 
+Zoomed right in, the stations near the middle of the screen are named on the map.
+
 Left-drag pans, scrolling zooms (and tilts), right-drag orbits once tilted. The arrows by the day and hour step them, as do the left and right arrow keys for the hour. Past midnight is the next day, and the last day runs on to the first.
 
 ## Run
@@ -115,6 +117,8 @@ The live site loads `public/data` from Cloudflare R2: bucket `nyc-subway-data`, 
 - `src/shadows.js`: the buildings' and station columns' shadows, from two depth maps seen from the sun (near and far), redrawn only when the view changes. `CONFIG.light.shadows` switches them off. Buildings that haven't risen cast none; there the sky shading dims the sun instead. The terrain casts none either.
 - `src/basemap.js`: terrain, parks, water, shoreline and subway routes. Parks are the land drawn again where `ground_green.png` says so (distance to a park's edge, so edges stay sharp); routes are one line however many services share the track. The terrain mesh only has the shape; slope and sky shading come from maps (`src/groundMaps.js`).
 - `src/buildings.js`: 1.08 million buildings in tiles of three levels of detail, loaded as needed: every building; neighbours of similar height merged; blocks as a few masses with towers kept apart. A building rises out of the ground once it is `riseStart` px tall. Below that the ground's maps show it, averaged to the pixel, so the city keeps its texture from afar without flickering.
+- `src/stationLabels.js`: station names (`CONFIG.labels.stations`) on a 2D canvas over the map, busiest first where they would overlap. They fade by zoom and by distance from the screen's centre.
+- `src/ground.js`: turns the selected station's ring (HTML) and marker (`src/stops.js`) to lie on the ground, when `CONFIG.stops.flatSelected` is on (off by default).
 - `src/depthOfField.js`: tilt-shift blur of the still layers, by distance from the screen's centre (`CONFIG.dof`). Fireflies blur themselves to match.
 - `src/lens.js`: chromatic aberration and vignette over the finished picture (`CONFIG.lens`).
 - New basemap layers go in `src/basemap.js`, as groups in the same scene. Solid ones should write depth, so arcs and fireflies pass behind them, and take their light from `lighting.js`.

@@ -45,6 +45,7 @@ export const CONFIG = {
     startSize: 2,              // px, zoomed right out (maxZoomDistance)
     endSize: 13.5,             // px, zoomed right in (minZoomDistance)
     opacity: 0.55,             // 0–1
+    flatSelected: false,       // true = the selected station's marker and ring lie flat on the ground; false = they face the camera
     symbol: {
       layers: [
         {
@@ -58,6 +59,26 @@ export const CONFIG = {
           fillOpacity: 0.46,
         },
       ],
+    },
+  },
+
+  // Labels (src/stationLabels.js)
+  labels: {
+    // Station names, when zoomed in. Busiest first: one that would overlap a busier station's is left out
+    stations: {
+      font: 'Helvetica, Arial, sans-serif',
+      fontWeight: 400,         // 100–900
+      fontSize: 13,            // px
+      color: '#fafafa',
+      letterSpacing: 0,        // px
+      placement: 'below',      // from the station: right, left, above, below, above-right... or center
+      gap: 7,                  // px between the station's marker and its name
+      opacity: 1,              // 0–1
+      zoomRange: [0, 5.5],     // km, the zoom distances they show between (the closest is minZoomDistance)
+      zoomFade: 2,             // km over which they fade in, from the far end of zoomRange
+      centerFade: [0.4, 0.85], // where they fade out: 0 the screen's centre, 1 the middle of its edges
+      fadeTime: 0.25,          // s for a name to come or go as others make room
+      effects: [{ type: "halo", width: 2.5, color: "#000000", opacity: 0.44, blur: 1.5 }],
     },
   },
 

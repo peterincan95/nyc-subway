@@ -163,6 +163,8 @@ export function createColumns(stations, maxRiders) {
         material.depthWrite = (style.opacity ?? 1) >= 1;
       }
     },
+    /** px, from a station to the outer side of its columns, at the centre of the view */
+    halfWidth: () => Math.max(CONFIG.stations.width / SHARED.uMpp.value, CONFIG.stations.minWidth) * (1 + CONFIG.stations.gap / 2),
     /** A class's mesh, to show and hide it */
     meshOf: (cls) => columns.find((c) => c.cls === cls)?.mesh,
     /** The column drawn at a point (CSS px): { cls, station }, or null */
@@ -170,14 +172,18 @@ export function createColumns(stations, maxRiders) {
       const p = new THREE.Vector3();
       const w = Math.max(CONFIG.stations.width, CONFIG.stations.minWidth * SHARED.uMpp.value);
       let best = null, near = Infinity;
+      const ahead = camera.getWorldDirection(new THREE.Vector3());
       if (!group.visible || look.uGrow.value <= 0) return null;
       columns.forEach(({ cls, to, mesh }, side) => {
         if (!mesh.visible) return;
         for (let i = 0; i < n; i++) {
           const cx = xz.array[i * 3] + (side ? 1 : -1) * w * (0.5 + CONFIG.stations.gap / 2), cz = xz.array[i * 3 + 1], foot = xz.array[i * 3 + 2] * SHARED.uTerrain.value;
           const h = (look.uSqrt.value ? Math.sqrt(to.array[i]) : to.array[i]) * CONFIG.stations.maxHeight * look.uGrow.value;
+          // A tall column can reach up past the camera: only the part in front of it is on the screen
+          const depth = p.set(cx, foot, cz).sub(camera.position).dot(ahead) - camera.near;
+          const top = ahead.y < 0 ? Math.min(h, (depth / -ahead.y) * 0.999) : h;
           const at = (ax, ay) => { p.set(ax, ay, cz).project(camera); return [(p.x * 0.5 + 0.5) * width, (0.5 - p.y * 0.5) * height, p.z]; };
-          const [x0, y0, z0] = at(cx, foot), [x1, y1] = at(cx, foot + h);
+          const [x0, y0, z0] = at(cx, foot), [x1, y1] = at(cx, foot + top);
           if (z0 > 1 || z0 >= near) continue;
           const dx = x1 - x0, dy = y1 - y0;
           const t = Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy || 1)));
