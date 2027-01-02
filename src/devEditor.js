@@ -3,7 +3,7 @@ import { editor } from 'carto-dev-editor';
 import { CONFIG } from './config.js';
 import { STRINGS } from './strings.js';
 
-export function registerEditor({ refresh, rig, camera, canvas, columns, circles, state, stats, renderer, shown, redraw, groups, basemap, buildings, counts, showClass }) {
+export function registerEditor({ refresh, rig, camera, canvas, columns, circles, labels, state, stats, renderer, shown, redraw, groups, basemap, buildings, counts, showClass }) {
   const num = (min, max, step, unit, label) => ({ type: 'number', min, max, step, ...(unit && { unit }), ...(label && { label }) });
   const symbol = (...replaces) => ({ type: 'symbol', replaces });
   const color = { type: 'color' }, opacity = { type: 'opacity' };
@@ -59,8 +59,9 @@ export function registerEditor({ refresh, rig, camera, canvas, columns, circles,
   editor.register('symbology', {
     refresh,
     pick(e) {
-      if (state.view !== 'stations') return null;
       const r = canvas.getBoundingClientRect();
+      if (labels.pick(e.clientX - r.left, e.clientY - r.top)) return { layer: 'stationNames', node: CONFIG.labels.stations };
+      if (state.view !== 'stations') return null;
       const at = [e.clientX - r.left, e.clientY - r.top, camera, r.width, r.height];
       const node = columns.pick(...at)?.cls;
       if (node) return { layer: 'stations', node };
@@ -148,8 +149,21 @@ export function registerEditor({ refresh, rig, camera, canvas, columns, circles,
         shrinkEnd: num(0, 1, 0.01, 'tilt'),
       }),
     ],
+    labels: [
+      {
+        id: 'stationNames', label: STRINGS.layers.stationNames, node: CONFIG.labels.stations, geometry: 'point', visible: shownBy('labels'),
+        props: {
+          zoomRange: { type: 'range', min: 0, max: 30, step: 0.1, unit: 'km' },
+          zoomFade: num(0, 20, 0.1, 'km'),
+          centerFade: { type: 'range', min: 0, max: 1.5, step: 0.01, label: 'Fade from centre' },
+          opacity,
+          gap: num(0, 30, 0.5, 'px'),
+          fadeTime: num(0, 2, 0.05, 's'),
+        },
+      },
+    ],
     basemap: [
-      layer('stops', 'point', shownBy('stops'), { symbol: symbol(), color, startSize: num(0, 32, 0.5, 'px', 'Start size (zoomed out)'), endSize: num(0, 32, 0.5, 'px', 'End size (zoomed in)'), opacity }),
+      layer('stops', 'point', shownBy('stops'), { symbol: symbol(), color, flatSelected: { type: 'boolean', label: 'Selected lies flat' }, startSize: num(0, 32, 0.5, 'px', 'Start size (zoomed out)'), endSize: num(0, 32, 0.5, 'px', 'End size (zoomed in)'), opacity }),
       layer('routes', 'line', groupBy('routes'), { symbol: symbol('width'), color, opacity, width: num(0, 6, 0.25, 'px') }),
       layer('coast', 'line', groupBy('coast'), { symbol: symbol('width'), color, opacity, width: num(0, 6, 0.25, 'px') }),
       layer('buildings', 'polygon', { get: () => groups.buildings.visible, set: (v) => { groups.buildings.visible = v; basemap.showBuildings(v); redraw(); } }, {
@@ -177,6 +191,7 @@ export function registerEditor({ refresh, rig, camera, canvas, columns, circles,
         Arcs: arcs,
         'Arcs per frame': Math.round(stats.budget()),
         Fireflies: fireflies,
+        'Station names': labels.count,
         Buildings: buildings.stats.shown,
         'Building tiles': `${buildings.stats.tiles} drawn, ${buildings.stats.casting} casting shadows, ${buildings.stats.loaded} loaded`,
         'Still layers redrawn': `${stats.still} of ${stats.frames} frames`,

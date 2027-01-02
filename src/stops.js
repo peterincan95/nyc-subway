@@ -22,11 +22,13 @@ export function createStops(stations) {
   sprite.premultiplyAlpha = true;
   sprite.generateMipmaps = true;             // drawn at any size
   sprite.minFilter = THREE.LinearMipmapLinearFilter;
+  sprite.anisotropy = 8;                     // stays sharp lying flat
   sprite.colorSpace = THREE.SRGBColorSpace;
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(stations.flatMap((s) => [s.x, s.y ?? 0, s.z])), 3));
   geometry.boundingSphere = EVERYWHERE;
-  const uniforms = { uTerrain: SHARED.uTerrain, uSprite: { value: sprite }, uSize: { value: 1 }, uOpacity: { value: 1 }, uFade: { value: 1 } };
+  const uniforms = { uTerrain: SHARED.uTerrain, uSprite: { value: sprite }, uSize: { value: 1 }, uOpacity: { value: 1 }, uFade: { value: 1 },
+    uSelect: SHARED.uSelect, uSelectMix: SHARED.uSelectMix, uFlat: { value: new THREE.Matrix2() } };
   const points = new THREE.Points(geometry, new THREE.ShaderMaterial({
     transparent: true,
     depthTest: false,
@@ -37,11 +39,27 @@ export function createStops(stations) {
     uniforms,
     vertexShader: `
       uniform float uSize, uTerrain;
-      void main() { gl_Position = projectionMatrix * viewMatrix * vec4(position * vec3(1.0, uTerrain, 1.0), 1.0); gl_PointSize = uSize; }`,
+      uniform vec2 uSelect;
+      uniform float uSelectMix;
+      uniform mat2 uFlat;
+      varying vec2 vTurn0, vTurn1;
+      void main() {
+        // The selected station's lies on the ground: the point's square is looked up through the inverse of its tilt
+        vec2 on = vec2(lessThan(abs(uSelect - float(gl_VertexID)), vec2(0.5)));
+        float flatness = on.x == on.y ? on.x : on.y > 0.5 ? uSelectMix : 1.0 - uSelectMix;
+        mat2 turn = inverse(mat2(1.0) * (1.0 - flatness) + uFlat * flatness);
+        vTurn0 = turn[0]; vTurn1 = turn[1];
+        gl_Position = projectionMatrix * viewMatrix * vec4(position * vec3(1.0, uTerrain, 1.0), 1.0); 
+        gl_PointSize = uSize;
+      }`,
     fragmentShader: `
       uniform sampler2D uSprite;
       uniform float uOpacity, uFade;
-      void main() { gl_FragColor = texture2D(uSprite, gl_PointCoord) * (uOpacity * uFade); }`,
+      varying vec2 vTurn0, vTurn1;
+      void main() {
+        vec2 p = mat2(vTurn0, vTurn1) * (gl_PointCoord - 0.5);
+        gl_FragColor = texture2D(uSprite, p + 0.5) * (uOpacity * uFade * step(max(abs(p.x), abs(p.y)), 0.5));
+      }`,
   }));
   points.frustumCulled = false;
   points.renderOrder = 5;
@@ -52,6 +70,8 @@ export function createStops(stations) {
     points,
     fade: uniforms.uFade,
     size: 1,                                 // px, at the zoom now
+    /** How the selected station's marker is turned (ground.js) */
+    setFlat([a, b, , d]) { uniforms.uFlat.value.set(a, b, b, d); },
     /** Size the markers for the zoom; called before each frame */
     setZoom(distance) {
       this.size = sizeAt(distance);

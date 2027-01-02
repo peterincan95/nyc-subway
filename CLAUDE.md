@@ -6,7 +6,7 @@ See README.md for running, data prep, publishing and how drawing works.
 
 - Look and behaviour settings live in `src/config.js`, UI text in `src/strings.js` (Lorem ipsum strings are Peter's to write).
 - The dev editor (`../carto-dev-editor`) and `window.__viz` exist on the dev server only. Registration is in `src/devEditor.js`; builds must never import it.
-- `src/symbol.js`, `effects.js` and `resolve.js` are copies from the editor's `src/shared/`. Don't edit them here.
+- `src/symbol.js`, `effects.js`, `resolve.js` and `labels.js` are copies from the editor's `src/shared/`. Don't edit them here.
 - Don't use MSAA on the half-float target in `staticPass.js`: it was very slow on the work laptop's Intel GPU, and the page crashed while it was being tested.
 - Measure GPU cost with `EXT_disjoint_timer_query_webgl2`. Timing around `readPixels` gives wrong figures.
 - Symbol effects not drawn: spread (grow) and band (donut) on land, moves on columns, outlines and moves on buildings.
@@ -22,4 +22,5 @@ See README.md for running, data prep, publishing and how drawing works.
 - Switching a borough off in the legend hides trips to it (fireflies, and that direction of each arc). An arc goes only when neither direction is left. Panel figures don't change.
 - The overview's riders are trips (each counted once), so its stations' riders, departures plus arrivals, add up to twice that.
 - One firefly is 10 riders to start with; it will probably end up near 1.
+- The selected station's marker faces the camera; lying flat on the ground was tried (`stops.flatSelected`).
 - Planned for later: colour by other values, light that follows the time of day.

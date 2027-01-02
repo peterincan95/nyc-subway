@@ -22,6 +22,7 @@ import { createCameraRig } from './camera.js';
 import { createControls } from './controls.js';
 import { createStops } from './stops.js';
 import { createStationPicker } from './stationPicker.js';
+import { createStationLabels } from './stationLabels.js';
 import { createStationPanel, stationLabel } from './stationPanel.js';
 
 registerEffects(EFFECTS);
@@ -104,7 +105,8 @@ async function init() {
     const middle = covers ? (box.bottom + document.getElementById('corner').getBoundingClientRect().top) / 2 : h / 2;
     rig.moveTo({ x, y: y * CONFIG.land.exaggeration, z }, { x: 0, y: 1 - (2 * middle) / h });
   }
-  const panel = createStationPanel({ stations, week: dayIds.flatMap((_, d) => data.day(d)), view: state.view, onSelect: select, onHour: (h) => controls.setHour(h) });
+  const week = dayIds.flatMap((_, d) => data.day(d));
+  const panel = createStationPanel({ stations, week, view: state.view, onSelect: select, onHour: (h) => controls.setHour(h) });
   const picker = createStationPicker(canvas, {
     stations, camera, onSelect: select, label: stationLabel,
     markerSize: (i) => (state.view === 'connections' ? stops.size : circles.size(i)),
@@ -112,6 +114,15 @@ async function init() {
       if (state.view !== 'stations') return -1;
       const at = [x, y, camera, canvas.clientWidth, canvas.clientHeight];
       return columns.pick(...at)?.station ?? circles.pick(...at);
+    },
+  });
+  const labels = createStationLabels(document.getElementById('labels'), {
+    stations, camera,
+    weights: stations.map((_, i) => week.reduce((sum, t) => sum + t[i * 2] + t[i * 2 + 1], 0)),
+    covering: (x, y) => (state.view === 'stations' ? columns.pick(x, y, camera, canvas.clientWidth, canvas.clientHeight)?.station ?? -1 : -1),
+    radiusOf(i) {
+      const marker = state.view === 'connections' ? stops.size / 2 : Math.max(circles.size(i) / 2, columns.grow.value > 0 ? columns.halfWidth() : 0);
+      return i === state.selected ? Math.max(marker, picker.ringSize(i) / 2) : marker;
     },
   });
 
@@ -183,7 +194,7 @@ async function init() {
   }
 
   // ---------- Settings (also run by the dev editor after each change) ----------
-  const shown = { stops: true, arcs: true, fireflies: true, stations: true, stationCircles: true };   // the editor's eye buttons
+  const shown = { stops: true, arcs: true, fireflies: true, stations: true, stationCircles: true, labels: true };   // the editor's eye buttons
   function refresh() {
     refreshLight();
     renderer.setClearColor(LIGHT.uHaze.value);
@@ -198,6 +209,7 @@ async function init() {
     for (const h of hours) { h.arcs.refresh(); h.dots.refresh(); }
     controls.refresh();
     panel.refresh();
+    labels.refresh();
     resize();
     stops.refresh(renderer.getPixelRatio());
     dirty = true;
@@ -209,6 +221,7 @@ async function init() {
     const size = renderer.getSize(new THREE.Vector2());
     if (size.x !== w || size.y !== h) renderer.setSize(w, h, false);
     still.setSize(canvas.width, canvas.height);
+    labels.setSize(w, h, pr);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     SHARED.uViewport.value.set(w, h);
@@ -246,6 +259,8 @@ async function init() {
     updateDof(camera, rig.tiltAmount, rig.distance);
     updateFireflies(dt, rig.tiltAmount);
     picker.update();
+    stops.setFlat(picker.flat);
+    labels.update(dt, { distance: rig.distance, selected: state.selected, hovered: picker.hovered, visible: shown.labels });
     const smoothing = !dirty && still.samples < 1 + CONFIG.smoothFrames;
     if (!dirty && !smoothing && !dotsGroup.visible) return;     // nothing has changed
     renderer.info.reset();
@@ -287,7 +302,7 @@ async function init() {
     window.__viz = { shown, select, shadows, buildings, basemap, CONFIG, renderer, rig, camera, state, stats, frame, still, live, refresh, data, get hours() { return hours; } };
     const { registerEditor } = await import('./devEditor.js');
     registerEditor({
-      refresh, rig, camera, canvas, columns, circles, state, stats, renderer, shown,
+      refresh, rig, camera, canvas, columns, circles, labels, state, stats, renderer, shown,
       redraw: () => { dirty = true; },
       showClass,
       groups: { ...basemap, buildings: buildings.group },
