@@ -66,10 +66,10 @@ export async function loadData() {
     meta, land, coast, routes, pairs,
     /** What one step of an hour's pairs is worth, in riders */
     riderStep: (day, hour) => meta.days[day].hours[hour].step,
-    /** hour may be just before or after the day's: then it is the day next to it */
+    /** hour may be just before or after the day's: then it is the day next to it, the first following the last */
     preload(day, hour) {
-      const t = day * 24 + hour;
-      if (t >= 0 && t < meta.days.length * 24) pairs(Math.floor(t / 24), t % 24).catch(() => {});
+      const week = meta.days.length * 24, t = (day * 24 + hour + week) % week;
+      pairs(Math.floor(t / 24), t % 24).catch(() => {});
     },
     totals: totalsOf,
     /** The totals of each of a day's 24 hours */

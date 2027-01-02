@@ -284,7 +284,6 @@ button.key[aria-pressed='false'] i { background: none; }
   #heading h1 { font-size: 18px; }
   #time { gap: 6px; margin: 0; font-size: 18px; }
   #station { top: calc(var(--gutter) + 80px); left: var(--gutter); width: auto; max-height: 38%; }
-  #station.overview { max-height: 24%; }
   .legend { gap: 10px; padding: 7px 10px; font-size: 12px; }
   .legend .heading { display: none; }
 }

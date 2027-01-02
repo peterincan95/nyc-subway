@@ -14,7 +14,7 @@ export function createControls({ day, hour, view, onTime, onView, onBorough }) {
   const radios = [...document.querySelectorAll('input[name="view"]')];
   let days = [];                     // ids, once the data has loaded
 
-  const canStep = (hours) => { const t = day * 24 + hour + hours; return t >= 0 && t < days.length * 24; };
+  const canStep = (hours) => days.length * 24 > Math.abs(hours);      // not before the data loads, nor a day on with only one
   function show() {
     $('day-text').textContent = days.length ? STRINGS.days[days[day]] : '';
     $('hour-text').textContent = hourText(hour);
@@ -24,10 +24,10 @@ export function createControls({ day, hour, view, onTime, onView, onBorough }) {
     $('legend-boroughs').hidden = view !== 'connections';
   }
   const fillSizer = (id, values) => $(id).replaceChildren(...values.map((v) => Object.assign(document.createElement('div'), { textContent: v })));
-  /** Move the time by some hours: past midnight is the next day, if the data has one */
+  /** Move the time by some hours: past midnight is the next day, and the last day runs on to the first */
   function step(hours) {
     if (!canStep(hours)) return;
-    const t = day * 24 + hour + hours;
+    const week = days.length * 24, t = (day * 24 + hour + hours + week) % week;
     day = Math.floor(t / 24);
     hour = t % 24;
     show();
