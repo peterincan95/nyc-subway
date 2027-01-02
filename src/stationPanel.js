@@ -1,5 +1,5 @@
 // The panel on the right: the selected station's riders in the hour and its busiest destinations
-// and origins, or with none selected the whole network's riders and busiest stations
+// and origins, or with none selected the whole network's riders and busiest stations. Both graph the day's riders
 import { Color } from 'three';
 import { CONFIG } from './config.js';
 import { STRINGS } from './strings.js';
@@ -47,9 +47,17 @@ export function topStations(totals, n = TOP_STATIONS) {
     .filter((s) => s.riders > 0).sort((x, y) => y.riders - x.riders).slice(0, n);
 }
 
+/** The network's trips in an hour: each has one departure */
+function tripsOf(totals) {
+  let trips = 0;
+  for (let k = 0; k < totals.length; k += 2) trips += totals[k];
+  return trips;
+}
+
 /** week: every hour's totals, all days */
 export function createStationPanel({ stations, week, view, onSelect, onHour }) {
   const panel = document.getElementById('station');
+  const peakTrips = Math.max(...week.map(tripsOf));
   let shown = null, collapsed = false;
 
   /** A button with a 16 x 16 line icon; path: its SVG path */
@@ -97,13 +105,12 @@ export function createStationPanel({ stations, week, view, onSelect, onHour }) {
     const { i, hour, day, pairs, riderStep } = shown;
     const totals = day[hour];
     const T = STRINGS.station;
-    panel.classList.toggle('overview', i < 0);
     if (i < 0) {
-      let trips = 0;                         // each has one departure
-      for (let k = 0; k < totals.length; k += 2) trips += totals[k];
+      const trips = day.map(tripsOf);
       panel.replaceChildren(
         header(el('h2', '', STRINGS.overview.title)),
-        el('dl', '', stat(T.riders, trips, 'total')),
+        el('dl', '', stat(T.riders, trips[hour], 'total')),
+        dayChart([{ color: 'var(--accent)', values: trips, peak: peakTrips }], hour, riders, onHour),
         list(STRINGS.overview.stations, topStations(totals)),
       );
       return;

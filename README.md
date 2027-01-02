@@ -6,11 +6,11 @@ A 3D map of trips between New York City subway stations, hour by hour (three.js,
   Colour is the borough of destination; an arc mixes its two directions' colours by their riders.
 - **Stations**: departures and arrivals in the hour at each station. Looking straight down, two concentric circles; as the camera tilts they shrink away and two columns rise.
 
-With no station selected, the panel shows the network's riders and busiest stations for the hour. The panel collapses to its title and riders. The boroughs in the legend switch the trips to each on and off.
+With no station selected, the panel shows the network's riders for the hour, a graph of them through the day (one line in both views, as every trip has a departure and an arrival) and the busiest stations. The panel collapses to its title and riders. The boroughs in the legend switch the trips to each on and off.
 
 Hovering a station names it. Clicking one shows only its connections (in the stations view, it dims the other stations) and opens a panel with its riders, a graph of them through the day (departures and arrivals apart in the stations view; click an hour to go to it), top destinations and top origins for the hour. The map moves to it without zooming, and its graph keeps one scale all week. Its back arrow, clicking empty map or Esc clears it.
 
-Left-drag pans, scrolling zooms (and tilts), right-drag orbits once tilted. The arrows by the day and hour step them, as do the left and right arrow keys for the hour. Past midnight is the next day, if the data has one.
+Left-drag pans, scrolling zooms (and tilts), right-drag orbits once tilted. The arrows by the day and hour step them, as do the left and right arrow keys for the hour. Past midnight is the next day, and the last day runs on to the first.
 
 ## Run
 
