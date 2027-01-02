@@ -1,6 +1,6 @@
 // All UI text. Read when shown, so the dev editor's edits appear on refresh().
 export const STRINGS = {
-  pageTitle: 'NYC Subway Traffic',
+  pageTitle: 'The NYC Subway',
   loading: 'Loading…',
   loadError: 'Couldn’t load the map data. Try reloading the page.',
   views: {
@@ -8,7 +8,7 @@ export const STRINGS = {
     connections: 'Connections',
     stations: 'Stations',
   },
-  // The time showing reads "MON at 9AM"
+  // The time showing reads "on Monday at 9AM", or "on MON at 9AM" on narrow screens
   days: {                      // by id in stations.json
     monday: 'MON',
     tuesday: 'TUE',
@@ -18,6 +18,16 @@ export const STRINGS = {
     saturday: 'SAT',
     sunday: 'SUN',
   },
+  fullDays: {
+    monday: 'Monday',
+    tuesday: 'Tuesday',
+    wednesday: 'Wednesday',
+    thursday: 'Thursday',
+    friday: 'Friday',
+    saturday: 'Saturday',
+    sunday: 'Sunday',
+  },
+  on: 'on',
   at: 'at',
   hour: {
     am: '{hour}AM',
