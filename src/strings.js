@@ -46,7 +46,11 @@ export const STRINGS = {
     origins: 'Top origins',
     none: '–',                  // no trips in the hour
     underOne: '<1',             // an average of less than one rider
-    close: 'Close',
+    back: 'Back',
+  },
+  panel: {
+    collapse: 'Collapse',
+    expand: 'Expand',
   },
   legend: {
     destination: 'Destination',
