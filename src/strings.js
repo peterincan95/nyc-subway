@@ -48,6 +48,7 @@ export const STRINGS = {
   overview: {
     title: 'All stations',
     stations: 'Top stations',
+    showAll: 'Show all',
   },
   station: {
     riders: 'Riders',

@@ -78,7 +78,7 @@ export const CONFIG = {
       zoomFade: 2,             // km over which they fade in, from the far end of zoomRange
       centerFade: [0.4, 0.85], // where they fade out: 0 the screen's centre, 1 the middle of its edges
       fadeTime: 0.25,          // s for a name to come or go as others make room
-      effects: [{ type: "halo", width: 2.5, color: "#000000", opacity: 0.44, blur: 1.5 }],
+      effects: [{ type: "halo", width: 2.5, color: "#000000", opacity: 0.21, blur: 2.5 }],
     },
   },
 

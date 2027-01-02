@@ -57,7 +57,7 @@ html, body {
   top: var(--gutter);
   left: var(--gutter);
   padding: 26px 12px 4px;
-  background: linear-gradient(var(--text), var(--text)) 0 14px / 100% 3px no-repeat, var(--panel);
+  background: linear-gradient(var(--text), var(--text)) 0 14px / 100% 1px no-repeat, var(--panel);
   -webkit-backdrop-filter: var(--panel-blur);
   backdrop-filter: var(--panel-blur);
   pointer-events: none;        /* the map can be dragged through it */
@@ -127,7 +127,7 @@ button.key {
   margin: -4px -8px;
   padding: 4px 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 0px;
   background: none;
   color: inherit;
   font: inherit;
@@ -177,7 +177,7 @@ button.key[aria-pressed='false'] i { background: none; }
   -webkit-backdrop-filter: var(--panel-blur);
   backdrop-filter: var(--panel-blur);
   border: 1px solid var(--panel-border);
-  border-radius: 6px;
+  border-radius: 0px;
 }
 #station-tip.left { margin-left: -18px; translate: -100% 0; }
 .name {
@@ -203,25 +203,30 @@ button.key[aria-pressed='false'] i { background: none; }
   right: var(--gutter);
   width: 300px;
   max-height: calc(100% - var(--gutter) - var(--panels-bottom));
-  overflow-y: auto;
-  scrollbar-gutter: stable;    /* the scrollbar's room stays when collapsed, so the caret doesn't move */
+  display: flex;
+  flex-direction: column;
   color-scheme: dark;
-  padding: 16px;
   background: var(--panel);
   -webkit-backdrop-filter: var(--panel-blur);
   backdrop-filter: var(--panel-blur);
   border: 1px solid var(--panel-border);
   border-radius: 0px;
 }
-/* A slim thumb with no track, kept clear of the border and its round corners */
-#station::-webkit-scrollbar { width: 12px; }
-#station::-webkit-scrollbar-track { margin: 8px 0; background: none; }
-#station::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 6px; background: rgba(255, 255, 255, 0.35) padding-box; }
-#station::-webkit-scrollbar-thumb:hover { background-color: rgba(255, 255, 255, 0.55); }
+#station .body { min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding: 0 16px 16px; }   /* scrolls under the title row */
+/* A slim thumb with no track, kept clear of the edges */
+#station .body::-webkit-scrollbar { width: 12px; }
+#station .body::-webkit-scrollbar-track { margin: 8px 0; background: none; }
+#station .body::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 6px; background: rgba(255, 255, 255, 0.35) padding-box; }
+#station .body::-webkit-scrollbar-thumb:hover { background-color: rgba(255, 255, 255, 0.55); }
 @supports not selector(::-webkit-scrollbar) {
-  #station { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.35) transparent; }
+  #station .body { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.35) transparent; }
 }
 #station header { display: flex; align-items: flex-start; gap: 8px; }
+/* Clicking the title row collapses the panel, so it reaches the panel's edges; it is all that shows when collapsed */
+#station .title {
+  padding: 16px 16px 8px; cursor: pointer; user-select: none;
+  border-bottom: 1px solid rgb(255, 255, 255);
+}
 #station h2 { flex: 1; margin: 0; font-size: 18px; font-weight: 700; line-height: 1.3; }
 #station h2 .routes { margin: 6px 0 3px; }
 #station h2 .route { width: 22px; height: 22px; font-size: 14px; }
@@ -238,12 +243,12 @@ button.key[aria-pressed='false'] i { background: none; }
   color: var(--text-dim);
   cursor: pointer;
 }
-#station .icon:hover { color: var(--text); }
+#station .icon:hover, #station .title:not(:has(.back:hover)):hover .fold { color: var(--text); }
 #station .icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 #station .back { margin-left: -7px; }
 #station .fold { margin-right: -7px; }
 #station.collapsed .fold svg { rotate: 180deg; }
-#station.collapsed > section, #station.collapsed dl > :not(.total) { display: none; }
+#station.collapsed .body { display: none; }
 #station dl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin: 14px 0 0; }
 #station dl .total { grid-column: 1 / -1; }
 #station dt { color: var(--text-dim); font-size: 14px; }
@@ -270,6 +275,9 @@ button.key[aria-pressed='false'] i { background: none; }
 .day .dot.hover { background: #050505; border: 2px solid var(--color); }   /* hollow; the hour showing is filled */
 
 #station ol { margin: 0 -8px; padding: 0; list-style: none; }
+/* Rows out of view skip layout, which keeps the full list of stations quick to redraw */
+#station li { content-visibility: auto; contain-intrinsic-size: auto 57px; }
+#station li button:focus-visible { outline-offset: -2px; }   /* rows clip what is outside them */
 #station li button {
   display: flex;
   align-items: baseline;
@@ -283,9 +291,10 @@ button.key[aria-pressed='false'] i { background: none; }
   text-align: left;
   cursor: pointer;
 }
-#station button:hover { background: var(--hover); }
+#station button:not(.fold):hover, #station .title:not(:has(.back:hover)):hover { background: var(--hover); }
 #station li .label { flex: 1; min-width: 0; }
 #station li .count { font-variant-numeric: tabular-nums; }
+#station .more { display: block; width: calc(100% + 32px); margin: 10px -16px -16px; padding: 12px; border: 0; border-top: 1px solid var(--panel-border); outline-offset: -2px; background: none; color: inherit; font: inherit; cursor: pointer; }
 #station .none { margin: 0; color: var(--text-dim); }
 
 /* Too narrow for the station panel beside the rest: under the title */
@@ -296,7 +305,6 @@ button.key[aria-pressed='false'] i { background: none; }
   #day-full { display: none; }
   #day-short { display: block; }
   #station { top: calc(var(--gutter) + 90px); left: var(--gutter); width: auto; max-height: 38%; }
-  #station.collapsed :is(dl, .routes) { display: none; }   /* just the name */
   .legend { gap: 10px; padding: 7px 10px; font-size: 12px; }
   .legend .heading { display: none; }
 }
