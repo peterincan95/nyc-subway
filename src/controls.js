@@ -16,14 +16,14 @@ export function createControls({ day, hour, view, onTime, onView, onBorough }) {
 
   const canStep = (hours) => days.length * 24 > Math.abs(hours);      // not before the data loads, nor a day on with only one
   function show() {
-    $('day-text').textContent = days.length ? STRINGS.days[days[day]] : '';
+    $('day-full').textContent = days.length ? STRINGS.fullDays[days[day]] : '';
+    $('day-short').textContent = days.length ? STRINGS.days[days[day]] : '';   // style.css shows one of them
     $('hour-text').textContent = hourText(hour);
     for (const s of steppers) s.button.disabled = !canStep(s.hours);
     for (const r of radios) r.checked = r.value === view;
     $('legend').hidden = view !== 'stations';
     $('legend-boroughs').hidden = view !== 'connections';
   }
-  const fillSizer = (id, values) => $(id).replaceChildren(...values.map((v) => Object.assign(document.createElement('div'), { textContent: v })));
   /** Move the time by some hours: past midnight is the next day, and the last day runs on to the first */
   function step(hours) {
     if (!canStep(hours)) return;
@@ -73,8 +73,6 @@ export function createControls({ day, hour, view, onTime, onView, onBorough }) {
       for (const el of document.querySelectorAll('[data-copy]')) {
         el.textContent = el.dataset.copy.split('.').reduce((o, k) => o[k], STRINGS);
       }
-      fillSizer('day-sizer', Object.values(STRINGS.days));
-      fillSizer('hour-sizer', Array.from({ length: 24 }, (_, h) => hourText(h)));
       $('views').setAttribute('aria-label', STRINGS.views.label);
       for (const s of steppers) s.button.setAttribute('aria-label', STRINGS.steps[s.copy]);
       for (const c of CONFIG.stations.classes) $(`swatch-${c.id}`).style.background = c.color;

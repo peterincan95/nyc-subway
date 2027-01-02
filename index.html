@@ -18,18 +18,17 @@
     <header id="heading">
       <h1 data-copy="pageTitle"></h1>
       <div id="time">
+        <span data-copy="on"></span>
         <div id="day" class="stepper">
-          <button id="day-next" type="button"><svg viewBox="0 0 14 8" aria-hidden="true"><path d="M7 0l7 8H0z" /></svg></button>
-          <output id="day-text"></output>
-          <div id="day-sizer" class="sizer" aria-hidden="true"></div>
-          <button id="day-prev" type="button"><svg viewBox="0 0 14 8" aria-hidden="true"><path d="M7 8L0 0h14z" /></svg></button>
+          <button id="day-next" type="button"><svg viewBox="0 0 14 8" preserveAspectRatio="none" aria-hidden="true"><path d="M7 0l7 8H0z" /></svg></button>
+          <output><span id="day-full"></span><span id="day-short"></span></output>
+          <button id="day-prev" type="button"><svg viewBox="0 0 14 8" preserveAspectRatio="none" aria-hidden="true"><path d="M7 8L0 0h14z" /></svg></button>
         </div>
         <span data-copy="at"></span>
         <div id="hour" class="stepper">
-          <button id="hour-next" type="button"><svg viewBox="0 0 14 8" aria-hidden="true"><path d="M7 0l7 8H0z" /></svg></button>
+          <button id="hour-next" type="button"><svg viewBox="0 0 14 8" preserveAspectRatio="none" aria-hidden="true"><path d="M7 0l7 8H0z" /></svg></button>
           <output id="hour-text"></output>
-          <div id="hour-sizer" class="sizer" aria-hidden="true"></div>
-          <button id="hour-prev" type="button"><svg viewBox="0 0 14 8" aria-hidden="true"><path d="M7 8L0 0h14z" /></svg></button>
+          <button id="hour-prev" type="button"><svg viewBox="0 0 14 8" preserveAspectRatio="none" aria-hidden="true"><path d="M7 8L0 0h14z" /></svg></button>
         </div>
       </div>
     </header>
