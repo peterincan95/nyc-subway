@@ -1,4 +1,4 @@
-// A station's riders in each hour of the day, a line per series. Styled in style.css (.day).
+// A station's or the network's riders in each hour of the day, a line per series. Styled in style.css (.day).
 // The SVG stretches to the panel's width; text and dots are HTML on top, so they don't.
 import { STRINGS } from './strings.js';
 import { hourText } from './controls.js';
