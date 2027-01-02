@@ -50,7 +50,29 @@ export function topStations(totals, n = TOP_STATIONS) {
 /** week: every hour's totals, all days */
 export function createStationPanel({ stations, week, view, onSelect, onHour }) {
   const panel = document.getElementById('station');
-  let shown = null;
+  let shown = null, collapsed = false;
+
+  /** A button with a 16 x 16 line icon; path: its SVG path */
+  function iconButton(className, path, label, onClick) {
+    const button = el('button', `icon ${className}`);
+    button.type = 'button';
+    button.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${path}" /></svg>`;
+    button.setAttribute('aria-label', label);
+    button.addEventListener('click', onClick);
+    return button;
+  }
+  /** The panel's top row, which with the riders is all that shows when it is collapsed; back: what a back arrow does, if there is one */
+  function header(title, back) {
+    const label = () => (collapsed ? STRINGS.panel.expand : STRINGS.panel.collapse);
+    const fold = iconButton('fold', 'M3 10.5l5-5 5 5', label(), () => {
+      collapsed = !collapsed;
+      panel.classList.toggle('collapsed', collapsed);
+      fold.setAttribute('aria-label', label());
+      fold.setAttribute('aria-expanded', !collapsed);
+    });
+    fold.setAttribute('aria-expanded', !collapsed);
+    return el('header', '', ...(back ? [iconButton('back', 'M7.5 3L2.5 8l5 5M2.5 8h11', STRINGS.station.back, back)] : []), title, fold);
+  }
 
   function list(title, rows) {
     const items = rows.map(({ i, riders: n }) => {
@@ -80,7 +102,7 @@ export function createStationPanel({ stations, week, view, onSelect, onHour }) {
       let trips = 0;                         // each has one departure
       for (let k = 0; k < totals.length; k += 2) trips += totals[k];
       panel.replaceChildren(
-        el('header', '', el('h2', '', STRINGS.overview.title)),
+        header(el('h2', '', STRINGS.overview.title)),
         el('dl', '', stat(T.riders, trips, 'total')),
         list(STRINGS.overview.stations, topStations(totals)),
       );
@@ -95,12 +117,8 @@ export function createStationPanel({ stations, week, view, onSelect, onHour }) {
       : [{ color: 'var(--accent)', of: (t) => t[i * 2] + t[i * 2 + 1] }]
     ).map(({ color, of }) => ({ color, values: day.map(of), peak: Math.max(...week.map(of)) }));
     const { destinations, origins } = topConnections(pairs, riderStep, i);
-    const close = el('button', 'close', '×');
-    close.type = 'button';
-    close.setAttribute('aria-label', T.close);
-    close.addEventListener('click', () => onSelect(-1));
     panel.replaceChildren(
-      el('header', '', el('h2', '', ...stationLabel(s)), close),
+      header(el('h2', '', ...stationLabel(s)), () => onSelect(-1)),
       el('dl', '',
         stat(T.riders, totals[i * 2] + totals[i * 2 + 1], 'total'),
         stat(STRINGS.legend.departures, totals[i * 2], '', colors[0]),
