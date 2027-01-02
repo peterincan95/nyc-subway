@@ -69,7 +69,7 @@ export function createStationPanel({ stations, week, view, onSelect, onHour }) {
     button.addEventListener('click', onClick);
     return button;
   }
-  /** The panel's top row, which with the riders is all that shows when it is collapsed; back: what a back arrow does, if there is one */
+  /** The panel's top row, which with the riders (not on phones) is all that shows when it is collapsed; back: what a back arrow does, if there is one */
   function header(title, back) {
     const label = () => (collapsed ? STRINGS.panel.expand : STRINGS.panel.collapse);
     const fold = iconButton('fold', 'M3 10.5l5-5 5 5', label(), () => {
