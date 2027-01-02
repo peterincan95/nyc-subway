@@ -296,6 +296,7 @@ button.key[aria-pressed='false'] i { background: none; }
   #day-full { display: none; }
   #day-short { display: block; }
   #station { top: calc(var(--gutter) + 90px); left: var(--gutter); width: auto; max-height: 38%; }
+  #station.collapsed :is(dl, .routes) { display: none; }   /* just the name */
   .legend { gap: 10px; padding: 7px 10px; font-size: 12px; }
   .legend .heading { display: none; }
 }
